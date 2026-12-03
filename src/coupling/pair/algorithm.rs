@@ -1,3 +1,4 @@
+use alloc::borrow::Cow;
 use athena_core::{ConvergencePolicy, IterationObserver, IterationState};
 use eunomia::RealField;
 use horae::{
@@ -70,8 +71,8 @@ where
 
     /// Advance one coupling window transactionally.
     ///
-    /// Both partitions and caller state work buffers are restored from their
-    /// window-start checkpoints before every fixed-point evaluation.
+    /// Before every fixed-point evaluation, restore both partition checkpoints
+    /// and reset the work buffers from the caller's window-start states.
     ///
     /// The four caller slices are committed together only after the raw
     /// fixed-point defect meets `policy`. Every error leaves all four slices
@@ -113,20 +114,51 @@ where
         O: IterationObserver<T>,
     {
         self.workspace.validate_for_model(&self.model)?;
-        self.snapshot(first_state, second_state, first_input, second_input)?;
+        self.prepare_inputs(first_state, second_state, first_input, second_input)?;
         self.model.relaxation_mut().begin_window();
         let first_checkpoint = self.model.first().checkpoint();
         let second_checkpoint = self.model.second().checkpoint();
 
         for iteration in 1..=policy.max_iterations() {
-            let (residual_norm, candidate_norm) =
-                self.evaluate(start, window, &first_checkpoint, &second_checkpoint)?;
+            self.advance_and_export(
+                start,
+                window,
+                first_state,
+                second_state,
+                &first_checkpoint,
+                &second_checkpoint,
+            )?;
+            let workspace = &mut self.workspace;
+            let second_candidate = checked_transfer(
+                self.model.first_to_second(),
+                &workspace.first_output,
+                &mut workspace.second_transfer,
+                "first-to-second transfer destination",
+                "first-to-second transfer result",
+            )?;
+            let first_candidate = checked_transfer(
+                self.model.second_to_first(),
+                &workspace.second_output,
+                &mut workspace.first_transfer,
+                "second-to-first transfer destination",
+                "second-to-first transfer result",
+            )?;
+            let (residual_norm, candidate_norm) = pair_metrics(
+                &workspace.first_guess,
+                &first_candidate,
+                &workspace.second_guess,
+                &second_candidate,
+            )
+            .ok_or(CouplingError::NonFiniteMetric)?;
             let threshold = policy.threshold(candidate_norm);
 
             if policy.should_check(iteration) {
                 observer.observe(IterationState::new(iteration, residual_norm, threshold));
                 if residual_norm <= threshold {
-                    self.commit(first_state, second_state, first_input, second_input);
+                    first_state.copy_from_slice(&workspace.first_work);
+                    second_state.copy_from_slice(&workspace.second_work);
+                    first_input.copy_from_slice(&first_candidate);
+                    second_input.copy_from_slice(&second_candidate);
                     return Ok(CouplingReport::new(
                         iteration,
                         residual_norm,
@@ -145,7 +177,15 @@ where
                 });
             }
 
-            self.relax()?;
+            self.model
+                .relaxation_mut()
+                .update_pair(
+                    &mut workspace.first_guess,
+                    &first_candidate,
+                    &mut workspace.second_guess,
+                    &second_candidate,
+                )
+                .map_err(CouplingError::Relaxation)?;
         }
 
         unreachable!("invariant: Athena requires a positive iteration budget")
@@ -155,7 +195,7 @@ where
         clippy::type_complexity,
         reason = "the internal result preserves both partition failures for the public boundary"
     )]
-    fn snapshot(
+    fn prepare_inputs(
         &mut self,
         first_state: &[T],
         second_state: &[T],
@@ -168,12 +208,12 @@ where
         for (role, expected, actual) in [
             (
                 "first state",
-                self.workspace.first_initial.len(),
+                self.workspace.first_work.len(),
                 first_state.len(),
             ),
             (
                 "second state",
-                self.workspace.second_initial.len(),
+                self.workspace.second_work.len(),
                 second_state.len(),
             ),
             (
@@ -189,8 +229,6 @@ where
         ] {
             validate_dimension(role, expected, actual)?;
         }
-        self.workspace.first_initial.copy_from_slice(first_state);
-        self.workspace.second_initial.copy_from_slice(second_state);
         self.workspace.first_guess.copy_from_slice(first_input);
         self.workspace.second_guess.copy_from_slice(second_input);
         Ok(())
@@ -200,24 +238,22 @@ where
         clippy::type_complexity,
         reason = "the internal result preserves both partition failures for the public boundary"
     )]
-    fn evaluate(
+    fn advance_and_export(
         &mut self,
         start: Instant<T>,
         window: StepSize<T>,
+        first_initial: &[T],
+        second_initial: &[T],
         first_checkpoint: &<M::First as Partition<T>>::Checkpoint,
         second_checkpoint: &<M::Second as Partition<T>>::Checkpoint,
     ) -> Result<
-        (T, T),
+        (),
         CouplingError<T, <M::First as Partition<T>>::Error, <M::Second as Partition<T>>::Error>,
     > {
         self.model.first_mut().restore(first_checkpoint);
         self.model.second_mut().restore(second_checkpoint);
-        self.workspace
-            .first_work
-            .copy_from_slice(&self.workspace.first_initial);
-        self.workspace
-            .second_work
-            .copy_from_slice(&self.workspace.second_initial);
+        self.workspace.first_work.copy_from_slice(first_initial);
+        self.workspace.second_work.copy_from_slice(second_initial);
         advance_window::<T, _, FIRST_SUBSTEPS>(
             self.model.first_mut(),
             start,
@@ -234,26 +270,6 @@ where
             &self.workspace.second_guess,
         )
         .map_err(|error| map_step(error, CouplingError::Second))?;
-        self.export_and_transfer()?;
-        pair_metrics(
-            &self.workspace.first_guess,
-            &self.workspace.first_candidate,
-            &self.workspace.second_guess,
-            &self.workspace.second_candidate,
-        )
-        .ok_or(CouplingError::NonFiniteMetric)
-    }
-
-    #[expect(
-        clippy::type_complexity,
-        reason = "the internal result preserves both partition failures for the public boundary"
-    )]
-    fn export_and_transfer(
-        &mut self,
-    ) -> Result<
-        (),
-        CouplingError<T, <M::First as Partition<T>>::Error, <M::Second as Partition<T>>::Error>,
-    > {
         self.model
             .first()
             .export(&self.workspace.first_work, &mut self.workspace.first_output)
@@ -264,86 +280,7 @@ where
                 &self.workspace.second_work,
                 &mut self.workspace.second_output,
             )
-            .map_err(CouplingError::Second)?;
-        validate_transfer(
-            "first-to-second transfer destination",
-            self.model.first_to_second(),
-            self.workspace.first_output.len(),
-            self.workspace.second_transfer.len(),
-        )?;
-        let second_candidate = self
-            .model
-            .first_to_second()
-            .transfer(
-                &self.workspace.first_output,
-                &mut self.workspace.second_transfer,
-            )
-            .map_err(CouplingError::Transfer)?;
-        validate_dimension(
-            "first-to-second transfer result",
-            self.workspace.second_candidate.len(),
-            second_candidate.len(),
-        )?;
-        self.workspace
-            .second_candidate
-            .copy_from_slice(second_candidate.as_ref());
-        validate_transfer(
-            "second-to-first transfer destination",
-            self.model.second_to_first(),
-            self.workspace.second_output.len(),
-            self.workspace.first_transfer.len(),
-        )?;
-        let first_candidate = self
-            .model
-            .second_to_first()
-            .transfer(
-                &self.workspace.second_output,
-                &mut self.workspace.first_transfer,
-            )
-            .map_err(CouplingError::Transfer)?;
-        validate_dimension(
-            "second-to-first transfer result",
-            self.workspace.first_candidate.len(),
-            first_candidate.len(),
-        )?;
-        self.workspace
-            .first_candidate
-            .copy_from_slice(first_candidate.as_ref());
-        Ok(())
-    }
-
-    #[expect(
-        clippy::type_complexity,
-        reason = "the internal result preserves both partition failures for the public boundary"
-    )]
-    fn relax(
-        &mut self,
-    ) -> Result<
-        (),
-        CouplingError<T, <M::First as Partition<T>>::Error, <M::Second as Partition<T>>::Error>,
-    > {
-        self.model
-            .relaxation_mut()
-            .update_pair(
-                &mut self.workspace.first_guess,
-                &self.workspace.first_candidate,
-                &mut self.workspace.second_guess,
-                &self.workspace.second_candidate,
-            )
-            .map_err(CouplingError::Relaxation)
-    }
-
-    fn commit(
-        &self,
-        first_state: &mut [T],
-        second_state: &mut [T],
-        first_input: &mut [T],
-        second_input: &mut [T],
-    ) {
-        first_state.copy_from_slice(&self.workspace.first_work);
-        second_state.copy_from_slice(&self.workspace.second_work);
-        first_input.copy_from_slice(&self.workspace.first_candidate);
-        second_input.copy_from_slice(&self.workspace.second_candidate);
+            .map_err(CouplingError::Second)
     }
 
     /// Consume the coupling and return its model and reusable workspace.
@@ -351,6 +288,26 @@ where
     pub fn into_parts(self) -> (M, PairWorkspace<T>) {
         (self.model, self.workspace)
     }
+}
+
+fn checked_transfer<'a, T, FirstError, SecondError, P>(
+    policy: &P,
+    source: &'a [T],
+    scratch: &'a mut [T],
+    destination_role: &'static str,
+    result_role: &'static str,
+) -> Result<Cow<'a, [T]>, CouplingError<T, FirstError, SecondError>>
+where
+    T: Clone,
+    P: Transfer<T>,
+{
+    let destination_len = scratch.len();
+    validate_transfer(destination_role, policy, source.len(), destination_len)?;
+    let result = policy
+        .transfer(source, scratch)
+        .map_err(CouplingError::Transfer)?;
+    validate_dimension(result_role, destination_len, result.len())?;
+    Ok(result)
 }
 
 enum WindowStepError<E> {

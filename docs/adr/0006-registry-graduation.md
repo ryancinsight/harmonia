@@ -6,11 +6,11 @@
 
 ## Context
 
-Harmonia 0.1.4 is source-distributed under [ADR 0005](0005-release-scope-1-0.md). Its manifest selects Athena Core and Horae Time through Git. Atlas's crate-order audit reports a required dependency from both ares-coupling and cfd-2d to this unpublished crate. The existing Git contract provides a compatibility baseline.
+Harmonia 0.1.4 is source-distributed under [ADR 0005](0005-release-scope-1-0.md). Atlas's crate-order audit reports a required dependency from both `ares-coupling` and `cfd-2d` to this unpublished crate. The existing Git contract provides a compatibility baseline.
 
 ## Proposed decision
 
-Keep Git distribution in force during development. Seek approval for a first registry release of the existing coupling crate after M-contract-proof and a real consumer demonstrate M-consumer-validation. Use the reviewed version appropriate to the public API diff. Normalize each dependency to the exact compatible registry cohort, including the public Athena types. The publication owner decides whether and when to enable publishing.
+Version 0.1.5 is the first registry candidate authorized by the publication owner. It permits publication to crates.io and retains the `harmonia` library name. Its lock uses registry Athena Core 0.4.0, Eunomia 0.12.1, Aequitas 0.5.0, and Horae Time 0.4.0. A consumer that passes Athena policies or observers to Harmonia must resolve those types from the same source. Record the package and consumer proofs below before publishing the candidate.
 
 The alternatives are to retain a Git-only stack for these consumers or to move the coupling implementation into them. Git remains viable for source integration and leaves registry packaging unresolved. Moving the loop would duplicate the transaction and replay contract that Harmonia owns.
 

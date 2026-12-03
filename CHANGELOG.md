@@ -2,6 +2,17 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.1.5
+
+### Changed
+
+- Reuse caller state as the window-start snapshot. Pass validated transfer
+  results directly to convergence, relaxation, and commit. Each pair allocates
+  eight workspace buffers, down from twelve.
+- Enable publication of `harmonia-coupling` to crates.io. Use registry
+  `athena-core` and the registry development allocator at their existing
+  package versions.
+
 ## 0.1.4 — 2026-11-06
 
 ### Fixed
