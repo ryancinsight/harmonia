@@ -32,8 +32,7 @@ can exchange, and nothing else. Everything below supplies the vocabulary those
 are expressed in. Everything above decides what they mean.
 
 The dependency closure is small and deliberately so. Harmonia's normal
-dependencies are `athena-core`, `eunomia`, and `horae`, with `aequitas` arriving
-transitively through Horae's typed time. There is no array provider and no
+dependencies are `aequitas`, `athena-core`, `eunomia`, and `horae`. There is no array provider and no
 device provider in the graph: Harmonia never touches a field, so it never needs
 `leto`, and it never dispatches a kernel, so it never needs `hephaestus`. It
 depends on `athena-core` rather than the `athena` facade for the same reason —
@@ -119,10 +118,11 @@ configuration, fixed for the duration of a run.
 `PairWorkspace::for_model` performs every allocation required by the coupling
 workspace. It reads the six dimensions from the two partitions, rejects any
 that is zero, checks each directed transfer's destination dimension against the
-receiving partition's input, and allocates twelve fixed boxed slices. Static
-relaxation policies then write only into those buffers and into the caller's
-four slices. `AitkenRelaxation<T>` separately allocates its retained history
-and scratch vectors on first use, then reuses their capacity.
+receiving partition's input, and allocates eight fixed boxed slices. Each
+iteration starts from the caller's original state slices and uses transfer
+results directly from their returned storage. The caller's four slices are
+written together after convergence. `AitkenRelaxation<T>` separately allocates
+its retained history and scratch vectors on first use, then reuses their capacity.
 
 Repeated solves with static policies therefore allocate nothing, which matters
 because a simulation calls `solve_window` once per coupling window for the
@@ -171,8 +171,10 @@ coupling ownership into this repository is recorded in Atlas
 Atlas's dependency sketch places Harmonia between the Horae and Athena providers
 and the three integrators, `CFDrs`, `helios`, and `kwavers`. One migration has
 run: `CFDrs` declares Harmonia as a Git dependency and its `cfd-2d` network
-coupling uses `AitkenRelaxation<T>` through the `Relaxation<T>` contract. The
-crate is `publish = false`, so consumers take it by Git source.
+coupling uses `AitkenRelaxation<T>` through the `Relaxation<T>` contract.
+Version 0.1.5 enables crates.io publication under
+[ADR 0006](https://github.com/ryancinsight/harmonia/blob/main/docs/adr/0006-registry-graduation.md). Consumers can switch once the
+registry artifact and their acceptance checks are available.
 
 The coupling loop itself has no consumer yet. `PartitionedPair` and the
 `Partition<T>` contract are still unexercised outside this repository's own

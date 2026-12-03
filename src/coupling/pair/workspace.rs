@@ -10,16 +10,12 @@ use super::{CouplingError, WorkspaceError};
 /// All allocation occurs in [`for_model`](Self::for_model). Window solves
 /// mutate these boxes in place.
 pub struct PairWorkspace<T> {
-    pub(super) first_initial: Box<[T]>,
     pub(super) first_work: Box<[T]>,
-    pub(super) second_initial: Box<[T]>,
     pub(super) second_work: Box<[T]>,
     pub(super) first_output: Box<[T]>,
     pub(super) second_output: Box<[T]>,
     pub(super) first_guess: Box<[T]>,
     pub(super) second_guess: Box<[T]>,
-    pub(super) first_candidate: Box<[T]>,
-    pub(super) second_candidate: Box<[T]>,
     pub(super) first_transfer: Box<[T]>,
     pub(super) second_transfer: Box<[T]>,
 }
@@ -46,12 +42,12 @@ where
             (
                 "first workspace state",
                 model.first().state_dimension(),
-                self.first_initial.len(),
+                self.first_work.len(),
             ),
             (
                 "second workspace state",
                 model.second().state_dimension(),
-                self.second_initial.len(),
+                self.second_work.len(),
             ),
             (
                 "first workspace input",
@@ -137,16 +133,12 @@ where
         }
 
         Ok(Self {
-            first_initial: zeros(first_state),
             first_work: zeros(first_state),
-            second_initial: zeros(second_state),
             second_work: zeros(second_state),
             first_output: zeros(first_output),
             second_output: zeros(second_output),
             first_guess: zeros(first_input),
             second_guess: zeros(second_input),
-            first_candidate: zeros(first_input),
-            second_candidate: zeros(second_input),
             first_transfer: zeros(first_input),
             second_transfer: zeros(second_input),
         })

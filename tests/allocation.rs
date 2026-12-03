@@ -21,6 +21,19 @@ use support::{LastObserver, LinearPartition, Scaffold, linear_pair, solve};
 static ALLOCATOR: CountingAllocator<System> = CountingAllocator::new(System);
 
 #[test]
+fn workspace_allocates_only_working_states_and_interfaces() {
+    let partition = LinearPartition {
+        source: 1.0_f64,
+        gain: 0.1,
+    };
+    let (_pair, delta) = measure(|| linear_pair::<f64, 1, 1>(partition, partition));
+
+    assert_eq!(delta.allocations, 8);
+    assert_eq!(delta.reallocations, 0);
+    assert_eq!(delta.bytes_allocated, 8 * size_of::<f64>());
+}
+
+#[test]
 fn repeated_window_solves_allocate_nothing_after_workspace_construction() {
     let mut pair = linear_pair::<f64, 2, 3>(
         LinearPartition {
