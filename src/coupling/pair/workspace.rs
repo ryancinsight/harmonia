@@ -1,4 +1,5 @@
 use alloc::{boxed::Box, vec};
+use core::alloc::Layout;
 use eunomia::NumericElement;
 
 use crate::{PairModel, Partition, Transfer};
@@ -7,17 +8,49 @@ use super::{CouplingError, WorkspaceError};
 
 /// Reusable fixed-size storage for one pair model.
 ///
-/// All allocation occurs in [`for_model`](Self::for_model). Window solves
-/// mutate these boxes in place.
+/// [`for_model`](Self::for_model) allocates one backing slice. Window solves
+/// borrow disjoint views of its state and interface buffers.
 pub struct PairWorkspace<T> {
-    pub(super) first_work: Box<[T]>,
-    pub(super) second_work: Box<[T]>,
-    pub(super) first_output: Box<[T]>,
-    pub(super) second_output: Box<[T]>,
-    pub(super) first_guess: Box<[T]>,
-    pub(super) second_guess: Box<[T]>,
-    pub(super) first_transfer: Box<[T]>,
-    pub(super) second_transfer: Box<[T]>,
+    storage: Box<[T]>,
+    first: PartitionDimensions,
+    second: PartitionDimensions,
+}
+
+struct PartitionDimensions {
+    state: usize,
+    input: usize,
+    output: usize,
+}
+
+pub(super) struct PartitionBuffers<'a, T> {
+    pub(super) work: &'a mut [T],
+    pub(super) output: &'a mut [T],
+    pub(super) guess: &'a mut [T],
+    pub(super) transfer: &'a mut [T],
+}
+
+impl PartitionDimensions {
+    fn storage_len(&self) -> Option<usize> {
+        self.state
+            .checked_add(self.output)?
+            .checked_add(self.input.checked_mul(2)?)
+    }
+
+    fn split<'a, T>(&self, storage: &'a mut [T]) -> (PartitionBuffers<'a, T>, &'a mut [T]) {
+        let (work, storage) = storage.split_at_mut(self.state);
+        let (output, storage) = storage.split_at_mut(self.output);
+        let (guess, storage) = storage.split_at_mut(self.input);
+        let (transfer, rest) = storage.split_at_mut(self.input);
+        (
+            PartitionBuffers {
+                work,
+                output,
+                guess,
+                transfer,
+            },
+            rest,
+        )
+    }
 }
 
 impl<T> PairWorkspace<T>
@@ -42,32 +75,32 @@ where
             (
                 "first workspace state",
                 model.first().state_dimension(),
-                self.first_work.len(),
+                self.first.state,
             ),
             (
                 "second workspace state",
                 model.second().state_dimension(),
-                self.second_work.len(),
+                self.second.state,
             ),
             (
                 "first workspace input",
                 model.first().input_dimension(),
-                self.first_guess.len(),
+                self.first.input,
             ),
             (
                 "second workspace input",
                 model.second().input_dimension(),
-                self.second_guess.len(),
+                self.second.input,
             ),
             (
                 "first workspace output",
                 model.first().output_dimension(),
-                self.first_output.len(),
+                self.first.output,
             ),
             (
                 "second workspace output",
                 model.second().output_dimension(),
-                self.second_output.len(),
+                self.second.output,
             ),
         ] {
             validate_dimension(role, expected, actual)?;
@@ -75,14 +108,14 @@ where
         validate_transfer(
             "first-to-second transfer destination",
             model.first_to_second(),
-            self.first_output.len(),
-            self.second_transfer.len(),
+            self.first.output,
+            self.second.input,
         )?;
         validate_transfer(
             "second-to-first transfer destination",
             model.second_to_first(),
-            self.second_output.len(),
-            self.first_transfer.len(),
+            self.second.output,
+            self.first.input,
         )
     }
 
@@ -90,7 +123,8 @@ where
     ///
     /// # Errors
     ///
-    /// Returns the exact zero or transfer-dimension mismatch.
+    /// Returns a zero or incompatible transfer dimension, or a capacity
+    /// overflow if the combined layout cannot fit in a slice.
     pub fn for_model<M>(model: &M) -> Result<Self, WorkspaceError>
     where
         M: PairModel<T>,
@@ -132,16 +166,33 @@ where
             });
         }
 
+        let first = PartitionDimensions {
+            state: first_state,
+            input: first_input,
+            output: first_output,
+        };
+        let second = PartitionDimensions {
+            state: second_state,
+            input: second_input,
+            output: second_output,
+        };
+        let entries = first
+            .storage_len()
+            .zip(second.storage_len())
+            .and_then(|(first, second)| first.checked_add(second))
+            .ok_or(WorkspaceError::CapacityOverflow)?;
+        Layout::array::<T>(entries).map_err(|_| WorkspaceError::CapacityOverflow)?;
         Ok(Self {
-            first_work: zeros(first_state),
-            second_work: zeros(second_state),
-            first_output: zeros(first_output),
-            second_output: zeros(second_output),
-            first_guess: zeros(first_input),
-            second_guess: zeros(second_input),
-            first_transfer: zeros(first_input),
-            second_transfer: zeros(second_input),
+            storage: vec![<T as NumericElement>::ZERO; entries].into_boxed_slice(),
+            first,
+            second,
         })
+    }
+
+    pub(super) fn buffers(&mut self) -> [PartitionBuffers<'_, T>; 2] {
+        let (first, rest) = self.first.split(&mut self.storage);
+        let (second, _) = self.second.split(rest);
+        [first, second]
     }
 }
 
@@ -176,11 +227,4 @@ where
         scratch_dimension,
         policy.destination_dimension(source_dimension),
     )
-}
-
-fn zeros<T>(dimension: usize) -> Box<[T]>
-where
-    T: NumericElement,
-{
-    vec![<T as NumericElement>::ZERO; dimension].into_boxed_slice()
 }

@@ -1,6 +1,27 @@
 use super::*;
 
 #[test]
+fn unrepresentable_workspace_capacity_is_rejected_before_allocation() {
+    let calls = Rc::new(Cell::new(0));
+    for state in [usize::MAX, usize::MAX / size_of::<f64>()] {
+        let mut first = sized_partition(0.5, &calls);
+        first.state = state;
+        let model = PairComponents::new(
+            first,
+            sized_partition(0.25, &calls),
+            Directional::Identity,
+            Directional::Identity,
+            FullRelaxation,
+        );
+        assert!(matches!(
+            PairWorkspace::for_model(&model),
+            Err(WorkspaceError::CapacityOverflow)
+        ));
+    }
+    assert_eq!(calls.get(), 0);
+}
+
+#[test]
 fn rejected_workspace_preserves_existing_aitken_history() {
     let mut relaxation = AitkenRelaxation::new(0.05_f64, 1.5, 1e-12).expect("valid bounds");
     let (mut history_first, mut history_second) = ([0.0], [0.0]);

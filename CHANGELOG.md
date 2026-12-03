@@ -2,6 +2,19 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.1.6
+
+### Changed
+
+- Store the eight pair workspace buffers in one backing slice. This reduces
+  setup allocations and workspace metadata while preserving the existing
+  scalar payload, borrowed transfers and allocation-free window reuse.
+
+### Fixed
+
+- Report a typed workspace capacity error when the combined interface and
+  state dimensions cannot fit in one slice.
+
 ## 0.1.5
 
 ### Changed
