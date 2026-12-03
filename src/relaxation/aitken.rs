@@ -7,20 +7,29 @@ use super::{InvalidAitkenRelaxation, Relaxation, RelaxationError, slice::validat
 /// Stateful componentwise Aitken \(\Delta^2\) relaxation for a coupled pair.
 ///
 /// The policy stacks both interface residuals into one history vector. Each
-/// window starts with unit relaxation. Later updates within that window use
-/// the Irons--Tuck componentwise secant estimate
+/// window starts with unit relaxation clamped to the configured bounds. Later
+/// updates use the Irons--Tuck componentwise secant estimate
 /// \(\omega_i=-\omega_{i,k-1}r_{i,k-1}/(r_{i,k}-r_{i,k-1})\), retaining the
 /// previous factor when the residual difference is within the configured
 /// tolerance. Every factor is clamped to the configured interval.
 #[derive(Clone, Debug)]
 pub struct AitkenRelaxation<T> {
+    parameters: Parameters<T>,
+    history: Vec<Component<T>>,
+    pending: Vec<Component<T>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Parameters<T> {
     minimum: T,
     maximum: T,
     residual_tolerance: T,
-    previous_residual: Vec<T>,
-    previous_relaxation: Vec<T>,
-    residual_workspace: Vec<T>,
-    relaxation_workspace: Vec<T>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Component<T> {
+    residual: T,
+    factor: T,
 }
 
 impl<T> AitkenRelaxation<T>
@@ -60,90 +69,40 @@ where
         }
 
         Ok(Self {
-            minimum,
-            maximum,
-            residual_tolerance,
-            previous_residual: Vec::new(),
-            previous_relaxation: Vec::new(),
-            residual_workspace: Vec::new(),
-            relaxation_workspace: Vec::new(),
+            parameters: Parameters {
+                minimum,
+                maximum,
+                residual_tolerance,
+            },
+            history: Vec::new(),
+            pending: Vec::new(),
         })
     }
 
     /// Lower bound applied to every computed relaxation factor.
     #[must_use]
     pub const fn minimum(&self) -> T {
-        self.minimum
+        self.parameters.minimum
     }
 
     /// Upper bound applied to every computed relaxation factor.
     #[must_use]
     pub const fn maximum(&self) -> T {
-        self.maximum
+        self.parameters.maximum
     }
 
     /// Small-denominator threshold for the residual secant estimate.
     #[must_use]
     pub const fn residual_tolerance(&self) -> T {
-        self.residual_tolerance
+        self.parameters.residual_tolerance
     }
+}
 
-    fn update_slice(
-        &mut self,
-        current: &mut [T],
-        candidate: &[T],
-        index_offset: usize,
-        history_available: bool,
-    ) -> Result<(), RelaxationError> {
-        for (index, (current_value, candidate_value)) in current
-            .iter()
-            .copied()
-            .zip(candidate.iter().copied())
-            .enumerate()
-        {
-            let absolute_index = index_offset + index;
-            if !current_value.is_finite() {
-                return Err(RelaxationError::NonFinite {
-                    index: absolute_index,
-                });
-            }
-            if !candidate_value.is_finite() {
-                return Err(RelaxationError::NonFinite {
-                    index: absolute_index,
-                });
-            }
-
-            let residual = candidate_value - current_value;
-            if !residual.is_finite() {
-                return Err(RelaxationError::NonFinite {
-                    index: absolute_index,
-                });
-            }
-            self.residual_workspace[absolute_index] = residual;
-
-            let factor = if history_available {
-                self.factor_for(absolute_index, residual)?
-            } else {
-                self.clamp_factor(<T as NumericElement>::ONE)
-            };
-            self.relaxation_workspace[absolute_index] = factor;
-
-            let updated = factor.scalar_fmadd(residual, current_value);
-            if !updated.is_finite() {
-                return Err(RelaxationError::NonFinite {
-                    index: absolute_index,
-                });
-            }
-        }
-        Ok(())
-    }
-
-    fn factor_for(&self, index: usize, residual: T) -> Result<T, RelaxationError> {
-        let previous_residual = self.previous_residual[index];
-        let previous_factor = self.previous_relaxation[index];
-        let difference = residual - previous_residual;
+impl<T: RealField> Parameters<T> {
+    fn factor_for(self, previous: Component<T>, residual: T) -> Option<T> {
+        let difference = residual - previous.residual;
         let factor = if difference.abs() <= self.residual_tolerance {
-            previous_factor
+            previous.factor
         } else {
             // An overflowing difference joins opposite-sign finite residuals.
             // Halving both is exact here and bounds their difference by MAX.
@@ -153,43 +112,66 @@ where
                 (difference, 0)
             } else {
                 let half = T::from_f64(0.5);
-                (residual * half - previous_residual * half, 1)
+                (residual * half - previous.residual * half, 1)
             };
             let raw = scaled_secant(
-                previous_factor,
-                previous_residual,
+                previous.factor,
+                previous.residual,
                 denominator,
                 denominator_shift,
-            )
-            .ok_or(RelaxationError::NonFinite { index })?;
+            )?;
             if !raw.is_finite() {
-                return Err(RelaxationError::NonFinite { index });
+                return None;
             }
             self.clamp_factor(raw)
         };
-        Ok(factor)
+        Some(factor)
     }
 
-    fn clamp_factor(&self, value: T) -> T {
+    fn clamp_factor(self, value: T) -> T {
         value.min_scalar(self.maximum).max_scalar(self.minimum)
     }
+}
 
-    fn commit_history(&mut self) {
-        core::mem::swap(&mut self.previous_residual, &mut self.residual_workspace);
-        core::mem::swap(
-            &mut self.previous_relaxation,
-            &mut self.relaxation_workspace,
-        );
-    }
-
-    fn apply_slice(current: &mut [T], residual: &[T], relaxation: &[T]) {
-        for ((current_value, residual), relaxation) in current
-            .iter_mut()
-            .zip(residual.iter().copied())
-            .zip(relaxation.iter().copied())
+fn prepare_pair<T, F>(
+    interfaces: [(&[T], &[T]); 2],
+    mut pending: &mut [Component<T>],
+    factor_for: F,
+) -> Result<(), RelaxationError>
+where
+    T: RealField,
+    F: Fn(usize, T) -> Option<T>,
+{
+    let mut offset = 0;
+    for (current, candidate) in interfaces {
+        let (staged, rest) = pending.split_at_mut(current.len());
+        for (index, ((&current, &candidate), component)) in
+            current.iter().zip(candidate).zip(staged).enumerate()
         {
-            *current_value = relaxation.scalar_fmadd(residual, *current_value);
+            let index = offset + index;
+            let error = RelaxationError::NonFinite { index };
+            if !current.is_finite() || !candidate.is_finite() {
+                return Err(error);
+            }
+            let residual = candidate - current;
+            if !residual.is_finite() {
+                return Err(error);
+            }
+            let factor = factor_for(index, residual).ok_or(error)?;
+            if !factor.scalar_fmadd(residual, current).is_finite() {
+                return Err(error);
+            }
+            *component = Component { residual, factor };
         }
+        offset += current.len();
+        pending = rest;
+    }
+    Ok(())
+}
+
+fn apply_slice<T: RealField>(current: &mut [T], history: &[Component<T>]) {
+    for (value, component) in current.iter_mut().zip(history) {
+        *value = component.factor.scalar_fmadd(component.residual, *value);
     }
 }
 
@@ -230,8 +212,7 @@ where
     T: RealField,
 {
     fn begin_window(&mut self) {
-        self.previous_residual.clear();
-        self.previous_relaxation.clear();
+        self.history.clear();
     }
 
     fn update_pair(
@@ -246,39 +227,41 @@ where
 
         let first_len = first_current.len();
         let total_len = first_len + second_current.len();
-        let history_available = self.previous_residual.len() == total_len
-            && self.previous_relaxation.len() == total_len;
-        self.residual_workspace
-            .resize(total_len, <T as NumericElement>::ZERO);
-        self.relaxation_workspace
-            .resize(total_len, <T as NumericElement>::ZERO);
-
-        self.update_slice(first_current, first_candidate, 0, history_available)?;
-        self.update_slice(
-            second_current,
-            second_candidate,
-            first_len,
-            history_available,
-        )?;
-
-        self.commit_history();
-        Self::apply_slice(
-            first_current,
-            &self.previous_residual[..first_len],
-            &self.previous_relaxation[..first_len],
+        let zero = <T as NumericElement>::ZERO;
+        self.pending.resize(
+            total_len,
+            Component {
+                residual: zero,
+                factor: zero,
+            },
         );
-        Self::apply_slice(
-            second_current,
-            &self.previous_residual[first_len..],
-            &self.previous_relaxation[first_len..],
-        );
+        let interfaces = [
+            (&*first_current, first_candidate),
+            (&*second_current, second_candidate),
+        ];
+        let parameters = self.parameters;
+        if self.history.len() == total_len {
+            let history = &self.history;
+            prepare_pair(interfaces, &mut self.pending, |index, residual| {
+                parameters.factor_for(history[index], residual)
+            })?;
+        } else {
+            let initial_factor = parameters.clamp_factor(<T as NumericElement>::ONE);
+            prepare_pair(interfaces, &mut self.pending, |_, _| Some(initial_factor))?;
+        }
+
+        // A rejected update leaves caller values and the last accepted history intact.
+        core::mem::swap(&mut self.history, &mut self.pending);
+        let (first_history, second_history) = self.history.split_at(first_len);
+        apply_slice(first_current, first_history);
+        apply_slice(second_current, second_history);
         Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AitkenRelaxation, Relaxation, RelaxationError, scaled_secant};
+    use super::{AitkenRelaxation, Component, Relaxation, RelaxationError, scaled_secant};
     use eunomia::{NumericElement, RealField};
 
     fn check_cancelled_factors<T: RealField>(maximum: T, smallest: T) {
@@ -315,8 +298,11 @@ mod tests {
         let half = T::from_f64(0.5);
         let mut policy =
             AitkenRelaxation::new(one, maximum, smallest).expect("finite positive bounds");
-        policy.previous_residual = alloc::vec![one];
-        policy.previous_relaxation = alloc::vec![maximum];
+        let previous = Component {
+            residual: one,
+            factor: maximum,
+        };
+        policy.history = alloc::vec![previous];
         let mut current = [zero];
         let mut other = [];
         // -MAX * 1 / (1/2 - 1) is genuinely out of range. Failure must
@@ -326,14 +312,18 @@ mod tests {
             Err(RelaxationError::NonFinite { index: 0 })
         );
         assert_eq!(current, [zero]);
-        assert_eq!(policy.previous_residual, [one]);
-        assert_eq!(policy.previous_relaxation, [maximum]);
+        assert_eq!(policy.history, [previous]);
         policy
             .update_pair(&mut current, &[zero], &mut other, &[])
             .expect("the same history gives a finite factor MAX for a zero residual");
         assert_eq!(current, [zero]);
-        assert_eq!(policy.previous_residual, [zero]);
-        assert_eq!(policy.previous_relaxation, [maximum]);
+        assert_eq!(
+            policy.history,
+            [Component {
+                residual: zero,
+                factor: maximum
+            }]
+        );
     }
 
     #[test]

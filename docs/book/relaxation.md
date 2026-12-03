@@ -144,7 +144,7 @@ Three policies implement `Relaxation<T>`.
 
 | Policy | Weight | Size | Failure |
 | --- | --- | --- | --- |
-| `AitkenRelaxation<T>` | bounded componentwise secant factors | per-window history and reusable workspaces | non-finite input, factor, or update |
+| `AitkenRelaxation<T>` | bounded componentwise secant factors | two reusable buffers of residual–factor pairs | non-finite input, factor, or update |
 | `FullRelaxation` | \\(\omega = 1\\) | zero-sized | non-finite candidate entry |
 | `FixedRelaxation<T>` | validated \\(\omega \in (0, 1]\\) | one scalar, `repr(transparent)` | non-finite updated entry |
 
