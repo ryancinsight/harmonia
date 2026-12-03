@@ -7,14 +7,47 @@ pub(super) fn pair_metrics<T: RealField>(
     second_current: &[T],
     second_candidate: &[T],
 ) -> Option<(T, T)> {
-    let candidates = first_candidate.iter().chain(second_candidate).copied();
-    let differences = first_current
+    let entries = first_current
         .iter()
-        .chain(second_current)
-        .copied()
-        .zip(candidates.clone())
-        .map(|(current, candidate)| candidate - current);
-    Some((scaled_norm(differences)?, scaled_norm(candidates)?))
+        .zip(first_candidate)
+        .chain(second_current.iter().zip(second_candidate))
+        .map(|(&current, &candidate)| (current, candidate));
+    let zero = <T as NumericElement>::ZERO;
+    let mut defect_scale = zero;
+    let mut candidate_scale = zero;
+    for (current, candidate) in entries.clone() {
+        let defect = candidate - current;
+        if !defect.is_finite() || !candidate.is_finite() {
+            return None;
+        }
+        defect_scale = defect_scale.max_scalar(defect.abs());
+        candidate_scale = candidate_scale.max_scalar(candidate.abs());
+    }
+
+    let mut defect_norm = ScaledNorm::new(defect_scale);
+    let mut candidate_norm = ScaledNorm::new(candidate_scale);
+    // Route zero scales outside the second pass so the hot loop needs no
+    // per-entry branching and never divides by zero.
+    match (defect_scale == zero, candidate_scale == zero) {
+        (false, false) => {
+            for (current, candidate) in entries {
+                defect_norm.add(candidate - current);
+                candidate_norm.add(candidate);
+            }
+        }
+        (false, true) => {
+            for (current, candidate) in entries {
+                defect_norm.add(candidate - current);
+            }
+        }
+        (true, false) => {
+            for (_, candidate) in entries {
+                candidate_norm.add(candidate);
+            }
+        }
+        (true, true) => {}
+    }
+    Some((defect_norm.finish()?, candidate_norm.finish()?))
 }
 
 /// Normalize by the largest magnitude, retaining rounding residuals in `T`.
@@ -29,46 +62,63 @@ pub(super) fn pair_metrics<T: RealField>(
 /// for large scales. This keeps a rounded intermediate from overflowing when
 /// the corrected norm is still finite. All arithmetic stays in `T`: the two
 /// components store a rounding residual, not values in a wider scalar type.
-fn scaled_norm<T: RealField>(values: impl Iterator<Item = T> + Clone) -> Option<T> {
-    let zero = <T as NumericElement>::ZERO;
-    let one = <T as NumericElement>::ONE;
-    let two = one + one;
-    let mut scale = zero;
-    for value in values.clone() {
-        if !value.is_finite() {
-            return None;
+struct ScaledNorm<T> {
+    scale: T,
+    sum: CompensatedSum<T>,
+}
+
+impl<T: RealField> ScaledNorm<T> {
+    fn new(scale: T) -> Self {
+        let zero = <T as NumericElement>::ZERO;
+        Self {
+            scale,
+            sum: CompensatedSum {
+                high: zero,
+                low: zero,
+            },
         }
-        scale = scale.max_scalar(value.abs());
     }
-    if scale == zero {
-        return Some(zero);
-    }
-    let mut sum = CompensatedSum {
-        high: zero,
-        low: zero,
-    };
-    for value in values {
+
+    fn add(&mut self, value: T) {
+        let scale = self.scale;
         let magnitude = value.abs();
+        // The maximum contributes one exactly. This also covers repeated
+        // maxima on uniform interfaces without division or FMA.
+        if magnitude == scale {
+            self.sum
+                .add(<T as NumericElement>::ONE, <T as NumericElement>::ZERO);
+            return;
+        }
         let ratio = magnitude / scale;
         let ratio_error = (-ratio).scalar_fmadd(scale, magnitude) / scale;
         let square = ratio * ratio;
         let square_error = ratio.scalar_fmadd(ratio, -square)
             + ((ratio + ratio) * ratio_error + ratio_error * ratio_error);
-        sum.add(square, square_error);
+        self.sum.add(square, square_error);
     }
-    let root = sum.high.sqrt();
-    let root_error = ((-root).scalar_fmadd(root, sum.high) + sum.low) / (two * root);
-    // Below one, scaling by a half could erase a minimum subnormal. Above
-    // one, it is exact and makes room for the rounding correction near MAX.
-    let factor = if scale > one { one / two } else { one };
-    let reduced_scale = scale * factor;
-    let product = reduced_scale * root;
-    if !product.is_finite() {
-        return None;
+
+    fn finish(self) -> Option<T> {
+        let zero = <T as NumericElement>::ZERO;
+        let scale = self.scale;
+        if scale == zero {
+            return Some(zero);
+        }
+        let one = <T as NumericElement>::ONE;
+        let two = one + one;
+        let root = self.sum.high.sqrt();
+        let root_error = ((-root).scalar_fmadd(root, self.sum.high) + self.sum.low) / (two * root);
+        // Below one, scaling by a half could erase a minimum subnormal. Above
+        // one, it is exact and leaves room for the correction near MAX.
+        let factor = if scale > one { one / two } else { one };
+        let reduced_scale = scale * factor;
+        let product = reduced_scale * root;
+        if !product.is_finite() {
+            return None;
+        }
+        let product_error = reduced_scale.scalar_fmadd(root, -product) + reduced_scale * root_error;
+        let norm = (product + product_error) / factor;
+        norm.is_finite().then_some(norm)
     }
-    let product_error = reduced_scale.scalar_fmadd(root, -product) + reduced_scale * root_error;
-    let norm = (product + product_error) / factor;
-    norm.is_finite().then_some(norm)
 }
 
 struct CompensatedSum<T> {
@@ -91,6 +141,21 @@ impl<T: RealField> CompensatedSum<T> {
 #[cfg(test)]
 mod tests {
     use super::pair_metrics;
+
+    #[test]
+    fn zero_candidate_retains_a_subnormal_defect_across_uneven_interfaces() {
+        let unit = f32::from_bits(1);
+        assert_eq!(
+            pair_metrics(
+                &[3.0 * unit, -4.0 * unit],
+                &[0.0; 2],
+                &[12.0 * unit],
+                &[-0.0]
+            )
+            .map(|(defect, candidate)| (defect.to_bits(), candidate.to_bits())),
+            Some((13, 0)),
+        );
+    }
 
     #[test]
     fn combined_interfaces_match_a_scaled_pythagorean_oracle() {

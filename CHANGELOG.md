@@ -2,6 +2,14 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.1.7
+
+### Changed
+
+- Evaluate defect and candidate norms in shared passes with two independent
+  compensated sums. Reuse the exact unit contribution for repeated maxima.
+- Retain Aitken history and update staging in shared backing buffers.
+
 ## 0.1.6
 
 ### Changed
