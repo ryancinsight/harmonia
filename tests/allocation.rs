@@ -12,7 +12,7 @@ mod support;
 use std::alloc::System;
 
 use athena_core::ConvergencePolicy;
-use harmonia::{AitkenRelaxation, FixedRelaxation, Relaxation, RelaxationError};
+use harmonia::{FixedRelaxation, Relaxation};
 use mnemosyne::counting::{AllocationDelta, CountingAllocator, measure};
 
 use support::{LastObserver, LinearPartition, Scaffold, linear_pair, solve};
@@ -88,6 +88,8 @@ fn extreme_fixed_relaxation_allocates_nothing() {
 
 #[test]
 fn aitken_keeps_two_allocations_and_reuses_them_after_rejection() {
+    use harmonia::{AitkenRelaxation, RelaxationError};
+
     let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1e-12).expect("valid bounds");
     let mut first = [0.0; 8];
     let mut second = [0.0; 5];
