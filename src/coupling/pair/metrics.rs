@@ -7,14 +7,51 @@ pub(super) fn pair_metrics<T: RealField>(
     second_current: &[T],
     second_candidate: &[T],
 ) -> Option<(T, T)> {
-    let candidates = first_candidate.iter().chain(second_candidate).copied();
-    let differences = first_current
+    debug_assert_eq!(first_current.len(), first_candidate.len());
+    debug_assert_eq!(second_current.len(), second_candidate.len());
+
+    let pairs = first_current
         .iter()
-        .chain(second_current)
-        .copied()
-        .zip(candidates.clone())
-        .map(|(current, candidate)| candidate - current);
-    Some((scaled_norm(differences)?, scaled_norm(candidates)?))
+        .zip(first_candidate)
+        .chain(second_current.iter().zip(second_candidate));
+    let zero = <T as NumericElement>::ZERO;
+    let mut defect_scale = zero;
+    let mut candidate_scale = zero;
+    for (&current, &candidate) in pairs.clone() {
+        let defect = candidate - current;
+        if !defect.is_finite() || !candidate.is_finite() {
+            return None;
+        }
+        defect_scale = defect_scale.max_scalar(defect.abs());
+        candidate_scale = candidate_scale.max_scalar(candidate.abs());
+    }
+
+    // Select zero scales before the hot loop so it contains no per-component
+    // checks for degenerate norms or division by zero.
+    match (defect_scale == zero, candidate_scale == zero) {
+        (false, false) => accumulate_pair::<_, true, true>(pairs, defect_scale, candidate_scale),
+        (false, true) => accumulate_pair::<_, true, false>(pairs, defect_scale, candidate_scale),
+        (true, false) => accumulate_pair::<_, false, true>(pairs, defect_scale, candidate_scale),
+        (true, true) => Some((zero, zero)),
+    }
+}
+
+fn accumulate_pair<'a, T: RealField + 'a, const DEFECT: bool, const CANDIDATE: bool>(
+    pairs: impl Iterator<Item = (&'a T, &'a T)>,
+    defect_scale: T,
+    candidate_scale: T,
+) -> Option<(T, T)> {
+    let mut defect = ScaledNorm::new(defect_scale);
+    let mut candidate_norm = ScaledNorm::new(candidate_scale);
+    for (&current, &candidate) in pairs {
+        if DEFECT {
+            defect.add((candidate - current).abs());
+        }
+        if CANDIDATE {
+            candidate_norm.add(candidate.abs());
+        }
+    }
+    Some((defect.finish()?, candidate_norm.finish()?))
 }
 
 /// Normalize by the largest magnitude, retaining rounding residuals in `T`.
@@ -29,46 +66,53 @@ pub(super) fn pair_metrics<T: RealField>(
 /// for large scales. This keeps a rounded intermediate from overflowing when
 /// the corrected norm is still finite. All arithmetic stays in `T`: the two
 /// components store a rounding residual, not values in a wider scalar type.
-fn scaled_norm<T: RealField>(values: impl Iterator<Item = T> + Clone) -> Option<T> {
-    let zero = <T as NumericElement>::ZERO;
-    let one = <T as NumericElement>::ONE;
-    let two = one + one;
-    let mut scale = zero;
-    for value in values.clone() {
-        if !value.is_finite() {
-            return None;
+struct ScaledNorm<T> {
+    scale: T,
+    sum: CompensatedSum<T>,
+}
+
+impl<T: RealField> ScaledNorm<T> {
+    fn new(scale: T) -> Self {
+        let zero = <T as NumericElement>::ZERO;
+        Self {
+            scale,
+            sum: CompensatedSum {
+                high: zero,
+                low: zero,
+            },
         }
-        scale = scale.max_scalar(value.abs());
     }
-    if scale == zero {
-        return Some(zero);
-    }
-    let mut sum = CompensatedSum {
-        high: zero,
-        low: zero,
-    };
-    for value in values {
-        let magnitude = value.abs();
-        let ratio = magnitude / scale;
-        let ratio_error = (-ratio).scalar_fmadd(scale, magnitude) / scale;
+
+    fn add(&mut self, magnitude: T) {
+        let ratio = magnitude / self.scale;
+        let ratio_error = (-ratio).scalar_fmadd(self.scale, magnitude) / self.scale;
         let square = ratio * ratio;
         let square_error = ratio.scalar_fmadd(ratio, -square)
             + ((ratio + ratio) * ratio_error + ratio_error * ratio_error);
-        sum.add(square, square_error);
+        self.sum.add(square, square_error);
     }
-    let root = sum.high.sqrt();
-    let root_error = ((-root).scalar_fmadd(root, sum.high) + sum.low) / (two * root);
-    // Below one, scaling by a half could erase a minimum subnormal. Above
-    // one, it is exact and makes room for the rounding correction near MAX.
-    let factor = if scale > one { one / two } else { one };
-    let reduced_scale = scale * factor;
-    let product = reduced_scale * root;
-    if !product.is_finite() {
-        return None;
+
+    fn finish(self) -> Option<T> {
+        let zero = <T as NumericElement>::ZERO;
+        if self.scale == zero {
+            return Some(zero);
+        }
+        let one = <T as NumericElement>::ONE;
+        let two = one + one;
+        let root = self.sum.high.sqrt();
+        let root_error = ((-root).scalar_fmadd(root, self.sum.high) + self.sum.low) / (two * root);
+        // Below one, scaling by a half could erase a minimum subnormal. Above
+        // one, it is exact and makes room for the rounding correction near MAX.
+        let factor = if self.scale > one { one / two } else { one };
+        let reduced_scale = self.scale * factor;
+        let product = reduced_scale * root;
+        if !product.is_finite() {
+            return None;
+        }
+        let product_error = reduced_scale.scalar_fmadd(root, -product) + reduced_scale * root_error;
+        let norm = (product + product_error) / factor;
+        norm.is_finite().then_some(norm)
     }
-    let product_error = reduced_scale.scalar_fmadd(root, -product) + reduced_scale * root_error;
-    let norm = (product + product_error) / factor;
-    norm.is_finite().then_some(norm)
 }
 
 struct CompensatedSum<T> {
@@ -91,6 +135,23 @@ impl<T: RealField> CompensatedSum<T> {
 #[cfg(test)]
 mod tests {
     use super::pair_metrics;
+
+    #[test]
+    fn asymmetric_interfaces_produce_independent_norms() {
+        // The defect is [3, -4, 12] while the candidate is [6, 0, 8].
+        let (defect, candidate) = pair_metrics(&[3.0_f32], &[6.0], &[4.0, -4.0], &[0.0, 8.0])
+            .expect("the norm inputs are finite");
+        assert_eq!(
+            (defect.to_bits(), candidate.to_bits()),
+            (13.0_f32.to_bits(), 10.0_f32.to_bits())
+        );
+        let (defect, candidate) = pair_metrics(&[3.0_f32], &[0.0], &[-4.0, 12.0], &[0.0, -0.0])
+            .expect("a zero candidate norm leaves the defect measurable");
+        assert_eq!(
+            (defect.to_bits(), candidate.to_bits()),
+            (13.0_f32.to_bits(), 0.0_f32.to_bits())
+        );
+    }
 
     #[test]
     fn combined_interfaces_match_a_scaled_pythagorean_oracle() {
@@ -131,5 +192,10 @@ mod tests {
             pair_metrics(&[-f64::MAX], &[f64::MAX], &[0.0], &[0.0]),
             None
         );
+        assert_eq!(
+            pair_metrics(&[f64::MAX], &[f64::MAX], &[f64::MAX], &[f64::MAX]),
+            None
+        );
+        assert_eq!(pair_metrics(&[f64::MAX], &[0.0], &[f64::MAX], &[0.0]), None);
     }
 }
