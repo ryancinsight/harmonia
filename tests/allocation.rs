@@ -102,3 +102,45 @@ fn extreme_fixed_relaxation_allocates_nothing() {
     assert_eq!(tiny[0].to_bits(), 1);
     assert_eq!(delta, AllocationDelta::default());
 }
+
+#[test]
+fn aitken_keeps_two_allocations_and_reuses_them_after_rejection() {
+    use harmonia::{AitkenRelaxation, RelaxationError};
+
+    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1e-12).expect("valid bounds");
+    let mut first = [0.0; 8];
+    let mut second = [0.0; 5];
+    let ((), setup) = measure(|| {
+        policy
+            .update_pair(&mut first, &[1.0; 8], &mut second, &[2.0; 5])
+            .expect("first update");
+        policy
+            .update_pair(&mut first, &[0.5; 8], &mut second, &[1.0; 5])
+            .expect("history update");
+    });
+    assert_eq!(setup.allocations, 2);
+    assert_eq!(setup.reallocations, 0);
+    assert_eq!(
+        setup.bytes_allocated,
+        4 * (first.len() + second.len()) * size_of::<f64>()
+    );
+
+    let (rejected, reuse) = measure(|| {
+        let mut invalid_second = [1.0; 5];
+        invalid_second[4] = f64::NAN;
+        let before = (first.map(f64::to_bits), second.map(f64::to_bits));
+        let rejected = policy.update_pair(&mut first, &[0.5; 8], &mut second, &invalid_second);
+        assert_eq!(before, (first.map(f64::to_bits), second.map(f64::to_bits)));
+
+        policy
+            .update_pair(&mut first, &[0.5; 8], &mut second, &[1.0; 5])
+            .expect("retry after rejection");
+        policy.begin_window();
+        policy
+            .update_pair(&mut first, &[1.0; 8], &mut second, &[2.0; 5])
+            .expect("new window");
+        rejected
+    });
+    assert_eq!(rejected, Err(RelaxationError::NonFinite { index: 12 }));
+    assert_eq!(reuse, AllocationDelta::default());
+}
