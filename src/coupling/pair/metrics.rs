@@ -84,6 +84,13 @@ impl<T: RealField> ScaledNorm<T> {
     }
 
     fn add(&mut self, magnitude: T) {
+        // A normalized maximum contributes one exactly. Repeated maxima
+        // on uniform interfaces can skip division and FMA as well.
+        if magnitude == self.scale {
+            self.sum
+                .add(<T as NumericElement>::ONE, <T as NumericElement>::ZERO);
+            return;
+        }
         let ratio = magnitude / self.scale;
         let ratio_error = (-ratio).scalar_fmadd(self.scale, magnitude) / self.scale;
         let square = ratio * ratio;
@@ -135,6 +142,21 @@ impl<T: RealField> CompensatedSum<T> {
 #[cfg(test)]
 mod tests {
     use super::pair_metrics;
+
+    #[test]
+    fn zero_candidate_retains_a_subnormal_defect_across_uneven_interfaces() {
+        let unit = f32::from_bits(1);
+        let norms = pair_metrics(
+            &[3.0 * unit, -4.0 * unit],
+            &[0.0; 2],
+            &[12.0 * unit],
+            &[-0.0],
+        );
+        assert_eq!(
+            norms.map(|(defect, candidate)| (defect.to_bits(), candidate.to_bits())),
+            Some((13, 0)),
+        );
+    }
 
     #[test]
     fn asymmetric_interfaces_produce_independent_norms() {
