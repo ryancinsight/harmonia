@@ -10,7 +10,7 @@ default-branch revision and applicable archives.
 Run the [common candidate checks](release-checklist.md#common-candidate-checks)
 alongside each milestone's targeted exit tests.
 
-<a id="M-baseline"></a> **M-baseline** (0.1.6) needs: 0.1.5 registry baseline
+<a id="M-baseline"></a> **M-baseline** (0.1.9) needs: 0.1.5 registry baseline
 - Exit: `cargo metadata --locked --format-version 1` resolves the provider cohort. Record archive checksum, source SHA and Git migration diff. Complete the baseline patch checklist before entering 0.2.x.
 
 <a id="M-contract-proof"></a> **M-contract-proof** (0.2.0) needs: M-baseline

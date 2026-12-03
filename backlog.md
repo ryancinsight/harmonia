@@ -135,6 +135,7 @@ failed-step rollback and restart evidence.
   for each optimization.
 - Depends on: 0.1.5 measurements and consumer/numerical proofs. Target
   sprints 0.5.0–0.5.9.
+- Early evidence: [0.1.6 candidate](https://github.com/ryancinsight/harmonia/pull/115) reduces setup to one allocation and halves workspace metadata on arm64 macOS. The wider product-performance gate remains open.
 
 <a id="harmonia-api-distribution"></a>
 ### HARMONIA-API-DISTRIBUTION — Freeze API and qualify artifacts — todo
