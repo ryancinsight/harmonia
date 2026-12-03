@@ -16,8 +16,9 @@ linear solver, accelerator, or runtime.
 
 The Cargo package is `harmonia-coupling`. The Rust library is still
 `harmonia`, so callers keep their existing `harmonia::` imports. The package
-is Git-only until release qualification is complete; the unrelated
-`harmonia` crate from crates.io is not a substitute.
+name in a registry dependency is `harmonia-coupling`. Select the same
+`athena-core` source for direct dependencies that supply convergence policy
+or observer types to Harmonia.
 
 ## Typed physical-field boundary
 

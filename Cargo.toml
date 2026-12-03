@@ -1,6 +1,6 @@
 [package]
 name = "harmonia-coupling"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 rust-version = "1.95"
 authors = ["Ryan Clanton <ryanclanton@outlook.com>"]
@@ -10,19 +10,19 @@ license = "MIT OR Apache-2.0"
 readme = "README.md"
 keywords = ["multiphysics", "coupling", "simulation", "no-std"]
 categories = ["no-std", "science"]
-publish = false
+publish = ["crates-io"]
 
 [lib]
 name = "harmonia"
 
 [dependencies]
 aequitas = { version = "0.5.0", default-features = false }
-athena-core = { version = "0.4.0", git = "https://github.com/ryancinsight/athena", default-features = false }
+athena-core = { version = "0.4.0", default-features = false }
 eunomia = { version = "0.12.1", default-features = false }
 horae = { version = "0.4.0", package = "horae-time", default-features = false }
 
 [dev-dependencies]
-mnemosyne = { package = "mnemosyne-memory", version = "0.10.2", git = "https://github.com/ryancinsight/Mnemosyne.git", default-features = false }
+mnemosyne = { package = "mnemosyne-memory", version = "0.10.2", default-features = false }
 proptest = "1.11.0"
 
 [features]
