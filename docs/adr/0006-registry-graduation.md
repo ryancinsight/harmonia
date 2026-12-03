@@ -1,19 +1,40 @@
 # ADR 0006: Graduate the coupling crate when two downstream packages can consume it
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-22
+- Revision: 2026-12-03 - Record the authorized registry route and separate product qualification.
 - Class: [arch]
 
 ## Context
 
-Harmonia 0.1.4 is source-distributed under [ADR 0005](0005-release-scope-1-0.md). Atlas's crate-order audit reports a required dependency from both `ares-coupling` and `cfd-2d` to this unpublished crate. The existing Git contract provides a compatibility baseline.
+The 0.1.4 Git line provided the dependency for `ares-coupling` and `cfd-2d`.
+A fresh registry build of either package required a Harmonia archive and
+a compatible set of provider types.
 
-## Proposed decision
+## Decision
 
-Version 0.1.5 is the first registry candidate authorized by the publication owner. It permits publication to crates.io and retains the `harmonia` library name. Its lock uses registry Athena Core 0.4.0, Eunomia 0.12.1, Aequitas 0.5.0, and Horae Time 0.4.0. A consumer that passes Athena policies or observers to Harmonia must resolve those types from the same source. Record the package and consumer proofs below before publishing the candidate.
-
-The alternatives are to retain a Git-only stack for these consumers or to move the coupling implementation into them. Git remains viable for source integration and leaves registry packaging unresolved. Moving the loop would duplicate the transaction and replay contract that Harmonia owns.
+Publish `harmonia-coupling` on crates.io with the Rust library name
+`harmonia`. The package change shipped in
+[PR #113](https://github.com/ryancinsight/harmonia/pull/113) and 0.1.5 is
+registered. The 0.1.5 lock selects registry Athena Core 0.4.0, Eunomia
+0.12.1, Aequitas 0.5.0 and Horae Time 0.4.0. Consumers that pass Athena
+policies or observers must resolve the same Athena source. The Git line
+provides migration and compatibility evidence. Keeping distribution
+Git-only would block clean registry resolution. Moving the loop into
+domain crates would duplicate Harmonia's coupling contract.
 
 ## Acceptance and handoff
 
-Run a real partition with non-identity transfer, compare exchanged fields and residuals, and verify that a rejected window leaves all four caller-owned slices bit-identical to their inputs. Partition checkpoints govern replay between fixed-point evaluations. A partition can retain its last attempted internal state on return. Verify a clean staged package and compare against the Git API baseline. After authorized publication, bind the archive checksum to the candidate revision. From outside Atlas, resolve ares-coupling and cfd-2d separately against that archive and check their public coupling types agree. A missing registry edge, divergent type identity or failed consumer keeps the affected downstream release blocked.
+Bind the downloaded archive to its index checksum and VCS revision.
+[Ares #116](https://github.com/ryancinsight/ares/pull/116) provides the
+structural-window source evidence. Repeat it on the registry graph. Run
+CFDrs's normal coupled-network path for balance, failed-step rollback and
+restart on its registry graph. Harmonia preserves the four caller-owned
+slices on a rejected window. Partition checkpoints govern replay between
+evaluations, and a partition may retain its last attempted internal state
+on return. Each consumer owns restoration beyond that boundary.
+
+An unresolved registry edge, divergent public provider types or failed
+consumer test blocks the affected downstream release. Track each result in
+the [sprint checklist](../../backlog/release-checklist.md) and
+[Atlas handoff](../atlas-v1-handoffs.md).

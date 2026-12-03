@@ -1,13 +1,13 @@
 # harmonia Atlas v1 release handoffs
 
-Atlas audited [`373e19dc`](https://github.com/ryancinsight/harmonia/commit/373e19dc8bbd90ba37b1dd4a0e7ebedd7c0e2ca6) on 2026-12-02. Default [`373e19dc`](https://github.com/ryancinsight/harmonia/commit/373e19dc8bbd90ba37b1dd4a0e7ebedd7c0e2ca6) matched the audited gitlink. Start with **0.1.4 source → 0.2.x → 0.3.x** and choose exact package candidate numbers through the local release plan.
+Atlas audited [`373e19dc`](https://github.com/ryancinsight/harmonia/commit/373e19dc8bbd90ba37b1dd4a0e7ebedd7c0e2ca6) on 2026-12-02. That historical 0.1.4 Git baseline predates the 0.1.5 registry release. Follow the [local checklist](../backlog/release-checklist.md) for exact crate version slots and archive receipts.
 
 [Atlas provider and consumer contracts](https://github.com/ryancinsight/atlas/blob/a126c0e81cb5838f98be61808035f0dcd23b8423/docs/coordination/v1-release/README.md#provider-changes-and-consumer-acceptance) · [Atlas patch sprint checklist](https://github.com/ryancinsight/atlas/blob/a126c0e81cb5838f98be61808035f0dcd23b8423/docs/coordination/v1-release/sprints.md) · [Full crate dependency inventory](https://github.com/ryancinsight/atlas/blob/a126c0e81cb5838f98be61808035f0dcd23b8423/docs/coordination/v1-release/dependencies.tsv)
 
 ## Dependency backlog
 
 - Incoming gates **F01, F02, F07, F13**. Inspect the actual dependency version, source and activated feature before changing a product path.
-- Outgoing gates **F15**. Run two coupled product fixtures, reconcile the existing Git pin, then qualify the distribution decision with Ares Coupling and CFDrs 2D.
+- Outgoing gates **F15**. Qualify the selected registry archive in Ares Coupling and CFDrs 2D. [Ares #116](https://github.com/ryancinsight/ares/pull/116) supplies the Git-source structural fixture. CFDrs needs coupled-network conservation, rollback and restart evidence.
 
 ## Release checklist
 
@@ -33,22 +33,22 @@ Use these integration sprint numbers when recording cross-repo evidence. Add the
 | [v0.9.3](https://github.com/ryancinsight/atlas/blob/a126c0e81cb5838f98be61808035f0dcd23b8423/docs/coordination/v1-release/sprints.md#v09x--prepare-stable-candidates-and-the-graph-freeze) | Compare the supported public API and file compatibility against the local release baseline. |
 | [v0.9.4](https://github.com/ryancinsight/atlas/blob/a126c0e81cb5838f98be61808035f0dcd23b8423/docs/coordination/v1-release/sprints.md#v09x--prepare-stable-candidates-and-the-graph-freeze) | Install the declared artifacts independently and retain consumer feature, version and source evidence. |
 
-## Crates at the audited pin
+## Crate at the audited pin
 
 | Package | Version | Publication setting | Local required dependencies |
 | --- | --- | --- | --- |
 | [`harmonia-coupling`](https://github.com/ryancinsight/harmonia/blob/373e19dc8bbd90ba37b1dd4a0e7ebedd7c0e2ca6/Cargo.toml) | 0.1.4 | publish=false | — |
 
 
-## F15 registry distribution decision — 2026-12-03
+## F15 registry distribution and product gates — 2026-12-03
 
 **Selected route (owner authorized):** publish the existing `harmonia-coupling` package to crates.io and retain `harmonia` as its Rust library name. Atlas development overlays remain explicit local integration inputs, not release prerequisites. Do not vendor or duplicate the coupling provider, hide required dependencies behind features, or use a private registry for a public crates.io consumer. [Cargo source normalization](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html#multiple-locations) does not make an absent registry artifact available.
 
-Evidence: [CFDrs #612](https://github.com/ryancinsight/CFDrs/pull/612) merged with six staged archives and an acyclic 11-package graph; cfd-2d stopped at the missing provider. Both consumers use Harmonia rev `0e2f7f05c359d2fd1404a53a0718e97717b20dee`, while the audit used `373e19dc8bbd90ba37b1dd4a0e7ebedd7c0e2ca6`. Harmonia's current lock selects Athena Git `475a8afc0ae7a8c0ecd8a8f333455d26cb84d36a`; the CFDrs/Ares locks select `2be05424476101edba5ea29e1a4ec22b2a21c929`. Compare actual API/source changes and do not mix Git and registry Athena identities at a trait boundary. The CFDrs/Ares/Athena locks record registry Mnemosyne Memory 0.10.2 checksum `a6b4ad8c809bc1f7e27b606aee09006808039b27a5f33c469c5f82a1bd1f62c7`. Harmonia's current lock records registry Aequitas 0.5.0, Eunomia 0.12.1 and Horae Time 0.4.0. These are lockfile evidence, not fresh registry availability receipts. Live sparse-index access and Cargo execution were unavailable in this review; Athena Core 0.4.0, Athena Leto 0.5.0, Horae Civil Time 0.1.0 and Harmonia name/version must be checked directly before release.
+Pre-migration evidence: [CFDrs #612](https://github.com/ryancinsight/CFDrs/pull/612) merged with six staged archives and an acyclic 11-package graph; cfd-2d stopped at the missing provider. Both consumers use Harmonia rev `0e2f7f05c359d2fd1404a53a0718e97717b20dee`, while the audit used `373e19dc8bbd90ba37b1dd4a0e7ebedd7c0e2ca6`. Harmonia's audited Git lock selected Athena Git `475a8afc0ae7a8c0ecd8a8f333455d26cb84d36a`; the CFDrs/Ares locks select `2be05424476101edba5ea29e1a4ec22b2a21c929`. Compare actual API/source changes and do not mix Git and registry Athena identities at a trait boundary. The CFDrs/Ares/Athena locks record registry Mnemosyne Memory 0.10.2 checksum `a6b4ad8c809bc1f7e27b606aee09006808039b27a5f33c469c5f82a1bd1f62c7`. Harmonia's 0.1.5 lock records registry Aequitas 0.5.0, Eunomia 0.12.1 and Horae Time 0.4.0. These are lockfile evidence, not fresh registry availability receipts. The Cargo index now records Harmonia 0.1.5. Verify archive and provider receipts against the chosen cohort before downstream promotion.
 
-### Candidate manifest migration
+### Manifest migration
 
-Use the next compatible local patch (proposed 0.1.5, contingent on release ledger, name ownership, index and SemVer checks). Preserve every existing alias and feature. If a provider's current registry artifact differs incompatibly from the Git source used in the product, qualify a new provider release and adjust all affected requirements coherently rather than claiming an old release is equivalent.
+Harmonia adopted its 0.1.5 registry manifest in [#113](https://github.com/ryancinsight/harmonia/pull/113). The snippets below record the provider change and intended consumer dependency migrations. Qualify a new provider version when the existing archive differs incompatibly from the source used in a product.
 
 ```toml
 # Harmonia Cargo.toml (candidate; unchanged keys omitted)
@@ -79,12 +79,14 @@ athena-leto = { version = "0.5.0", default-features = false }
 harmonia = { package = "harmonia-coupling", version = "0.1.5", default-features = false }
 ```
 
-### Release order and evidence gates (all open)
+### Registry and product evidence gates
 
 - [ ] Check exact index versions, yanks, ownership, archive checksums and `.cargo_vcs_info.json`; compare Git source against the selected archive. Resolve Athena Core before Athena Leto, and Horae Civil Time independently. Athena Core depends normally on Eunomia; Athena Leto on Core, Eunomia, Leto, Leto Ops and tracing. Athena Leto's Mnemosyne Memory/Arena edges are dev-only. Verify normalized manifests recursively, including target/build/optional edges. Publish only missing or insufficient provider releases after their tests and review; do not republish existing versions.
 - [ ] Compare Harmonia's consumer pin and current default, regenerate Cargo.lock with Cargo (not hand edits), inspect source/feature deltas, and run overlay-free formatting, Clippy, all targets/features, default and no-default-feature tests/checks, no-std target checks at declared Rust 1.95 and release toolchain 1.97. Test finite extreme residuals, relaxation and rollback, interval/subcycle balance, and allocation-free workspace reuse. Run both consumers against the exact source candidate before irreversible publication.
-- [ ] Run normal `cargo package --locked` and `cargo publish --dry-run --locked`, inspect archive normalized manifest and source SHA; test extracted archive, no local patches. First upload requires appropriately scoped API token per the existing Atlas bootstrap policy; never commit or expose credentials. After index visibility, record checksum and fresh consumer resolution, then configure the established trusted-publishing lane. Do not enable publication before tests and exact-revision review.
+- [x] Select the stable package and library names and confirm 0.1.5 in the Cargo index. See the [release baseline](../backlog.md#release-baseline).
+- [ ] Bind the downloaded 0.1.5 archive to its checksum and VCS revision, then verify extracted and clean consumer builds. For subsequent candidates run `cargo package --locked` and `cargo publish --dry-run --locked` and use the authorized publishing lane.
 - [ ] Adopt Harmonia and Athena registry identities together in CFDrs and Ares, regenerate locks, inspect `cargo metadata --locked --all-features` and `cargo tree -d` / inverse provider trees; no unintended duplicate source IDs. Preserve CFDrs std and Ares no-default behavior.
-- [ ] Ares: solid and operator can qualify independently; order solid -> operator -> coupling. Replay actual structural coupled window, work/transfer balance, rejected-step rollback and retry with registry source. CFDrs: preserve #612's path-only validation dev edges, replay six-package stage, then cfd-2d -> cfd-3d -> cfd-validation -> cfd-optim/cfd-python subject to exact normal/build graph. Check real resistance iteration, conservation, restart and failed-step rollback, no allocations or runtime regression. Verify every archive (not merely no-verify packaging). Recompute order from manifests; Python wheel and native device gates remain separate.
-- [ ] Record first-publication receipts, exact lock graphs, feature-specific external consumer builds, source SHAs and checksums in Atlas #881 F15 / v0.5.0 and v0.7.1. Keep both registry edges open until those receipts exist; merge/publish only qualified exact heads. No claim of completed release from this planning increment.
+- [x] Ares: [#116](https://github.com/ryancinsight/ares/pull/116) delivers the structural window, traction/displacement balance, rejection and retry on the Git cohort.
+- [ ] Ares: solid and operator can qualify independently; order solid -> operator -> coupling. Replay the structural coupling fixture with registry source. CFDrs: preserve #612's path-only validation dev edges, replay six-package stage, then cfd-2d -> cfd-3d -> cfd-validation -> cfd-optim/cfd-python subject to exact normal/build graph. Check real resistance iteration, conservation, restart and failed-step rollback, no allocations or runtime regression. Verify every archive (not merely no-verify packaging). Recompute order from manifests; Python wheel and native device gates remain separate.
+- [ ] Record first-publication receipts, exact lock graphs, feature-specific external consumer builds, source SHAs and checksums in Atlas #881 F15 / v0.5.0 and v0.7.1. Keep downstream gates open until those receipts exist and qualify each exact head independently.
 
