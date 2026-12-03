@@ -22,6 +22,8 @@ pub enum WorkspaceError {
         /// Receiving input entries.
         input: usize,
     },
+    /// The combined state and interface buffers cannot fit in one slice.
+    CapacityOverflow,
 }
 
 impl fmt::Display for WorkspaceError {
@@ -38,6 +40,7 @@ impl fmt::Display for WorkspaceError {
                 formatter,
                 "{role} destination dimension {transfer} does not match receiving input {input}"
             ),
+            Self::CapacityOverflow => formatter.write_str("pair workspace capacity overflow"),
         }
     }
 }

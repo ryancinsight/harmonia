@@ -11,7 +11,7 @@ use crate::{PairModel, Partition, Relaxation, Substep, Transfer};
 use super::{
     CouplingError, CouplingReport, PairConstructionError, PairWorkspace,
     metrics::pair_metrics,
-    workspace::{validate_dimension, validate_transfer},
+    workspace::{PartitionBuffers, validate_dimension, validate_transfer},
 };
 
 /// Transactional synchronous Jacobi coupling of two partitions.
@@ -114,39 +114,47 @@ where
         O: IterationObserver<T>,
     {
         self.workspace.validate_for_model(&self.model)?;
-        self.prepare_inputs(first_state, second_state, first_input, second_input)?;
+        let mut buffers = self.workspace.buffers();
+        Self::prepare_inputs(
+            &mut buffers,
+            first_state,
+            second_state,
+            first_input,
+            second_input,
+        )?;
         self.model.relaxation_mut().begin_window();
         let first_checkpoint = self.model.first().checkpoint();
         let second_checkpoint = self.model.second().checkpoint();
 
         for iteration in 1..=policy.max_iterations() {
-            self.advance_and_export(
+            Self::advance_and_export(
+                &mut self.model,
+                &mut buffers,
                 start,
                 window,
-                first_state,
-                second_state,
+                [first_state, second_state],
                 &first_checkpoint,
                 &second_checkpoint,
             )?;
-            let workspace = &mut self.workspace;
+            let [first, second] = &mut buffers;
             let second_candidate = checked_transfer(
                 self.model.first_to_second(),
-                &workspace.first_output,
-                &mut workspace.second_transfer,
+                first.output,
+                second.transfer,
                 "first-to-second transfer destination",
                 "first-to-second transfer result",
             )?;
             let first_candidate = checked_transfer(
                 self.model.second_to_first(),
-                &workspace.second_output,
-                &mut workspace.first_transfer,
+                second.output,
+                first.transfer,
                 "second-to-first transfer destination",
                 "second-to-first transfer result",
             )?;
             let (residual_norm, candidate_norm) = pair_metrics(
-                &workspace.first_guess,
+                first.guess,
                 &first_candidate,
-                &workspace.second_guess,
+                second.guess,
                 &second_candidate,
             )
             .ok_or(CouplingError::NonFiniteMetric)?;
@@ -155,8 +163,8 @@ where
             if policy.should_check(iteration) {
                 observer.observe(IterationState::new(iteration, residual_norm, threshold));
                 if residual_norm <= threshold {
-                    first_state.copy_from_slice(&workspace.first_work);
-                    second_state.copy_from_slice(&workspace.second_work);
+                    first_state.copy_from_slice(first.work);
+                    second_state.copy_from_slice(second.work);
                     first_input.copy_from_slice(&first_candidate);
                     second_input.copy_from_slice(&second_candidate);
                     return Ok(CouplingReport::new(
@@ -180,9 +188,9 @@ where
             self.model
                 .relaxation_mut()
                 .update_pair(
-                    &mut workspace.first_guess,
+                    first.guess,
                     &first_candidate,
-                    &mut workspace.second_guess,
+                    second.guess,
                     &second_candidate,
                 )
                 .map_err(CouplingError::Relaxation)?;
@@ -196,7 +204,7 @@ where
         reason = "the internal result preserves both partition failures for the public boundary"
     )]
     fn prepare_inputs(
-        &mut self,
+        [first, second]: &mut [PartitionBuffers<'_, T>; 2],
         first_state: &[T],
         second_state: &[T],
         first_input: &[T],
@@ -206,31 +214,15 @@ where
         CouplingError<T, <M::First as Partition<T>>::Error, <M::Second as Partition<T>>::Error>,
     > {
         for (role, expected, actual) in [
-            (
-                "first state",
-                self.workspace.first_work.len(),
-                first_state.len(),
-            ),
-            (
-                "second state",
-                self.workspace.second_work.len(),
-                second_state.len(),
-            ),
-            (
-                "first input",
-                self.workspace.first_guess.len(),
-                first_input.len(),
-            ),
-            (
-                "second input",
-                self.workspace.second_guess.len(),
-                second_input.len(),
-            ),
+            ("first state", first.work.len(), first_state.len()),
+            ("second state", second.work.len(), second_state.len()),
+            ("first input", first.guess.len(), first_input.len()),
+            ("second input", second.guess.len(), second_input.len()),
         ] {
             validate_dimension(role, expected, actual)?;
         }
-        self.workspace.first_guess.copy_from_slice(first_input);
-        self.workspace.second_guess.copy_from_slice(second_input);
+        first.guess.copy_from_slice(first_input);
+        second.guess.copy_from_slice(second_input);
         Ok(())
     }
 
@@ -239,47 +231,44 @@ where
         reason = "the internal result preserves both partition failures for the public boundary"
     )]
     fn advance_and_export(
-        &mut self,
+        model: &mut M,
+        [first, second]: &mut [PartitionBuffers<'_, T>; 2],
         start: Instant<T>,
         window: StepSize<T>,
-        first_initial: &[T],
-        second_initial: &[T],
+        [first_initial, second_initial]: [&[T]; 2],
         first_checkpoint: &<M::First as Partition<T>>::Checkpoint,
         second_checkpoint: &<M::Second as Partition<T>>::Checkpoint,
     ) -> Result<
         (),
         CouplingError<T, <M::First as Partition<T>>::Error, <M::Second as Partition<T>>::Error>,
     > {
-        self.model.first_mut().restore(first_checkpoint);
-        self.model.second_mut().restore(second_checkpoint);
-        self.workspace.first_work.copy_from_slice(first_initial);
-        self.workspace.second_work.copy_from_slice(second_initial);
+        model.first_mut().restore(first_checkpoint);
+        model.second_mut().restore(second_checkpoint);
+        first.work.copy_from_slice(first_initial);
+        second.work.copy_from_slice(second_initial);
         advance_window::<T, _, FIRST_SUBSTEPS>(
-            self.model.first_mut(),
+            model.first_mut(),
             start,
             window,
-            &mut self.workspace.first_work,
-            &self.workspace.first_guess,
+            first.work,
+            first.guess,
         )
         .map_err(|error| map_step(error, CouplingError::First))?;
         advance_window::<T, _, SECOND_SUBSTEPS>(
-            self.model.second_mut(),
+            model.second_mut(),
             start,
             window,
-            &mut self.workspace.second_work,
-            &self.workspace.second_guess,
+            second.work,
+            second.guess,
         )
         .map_err(|error| map_step(error, CouplingError::Second))?;
-        self.model
+        model
             .first()
-            .export(&self.workspace.first_work, &mut self.workspace.first_output)
+            .export(first.work, first.output)
             .map_err(CouplingError::First)?;
-        self.model
+        model
             .second()
-            .export(
-                &self.workspace.second_work,
-                &mut self.workspace.second_output,
-            )
+            .export(second.work, second.output)
             .map_err(CouplingError::Second)
     }
 

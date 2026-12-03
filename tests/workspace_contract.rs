@@ -13,7 +13,7 @@ use athena_core::{ConvergencePolicy, NoObserver};
 use harmonia::{
     AitkenRelaxation, CouplingError, FullRelaxation, IdentityTransfer, IndexTransfer,
     PairComponents, PairModel, PairWorkspace, Partition, PartitionedPair, Relaxation, Substep,
-    Transfer, TransferError,
+    Transfer, TransferError, WorkspaceError,
 };
 use horae::time::{Instant, StepSize};
 

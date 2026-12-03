@@ -12,25 +12,42 @@ mod support;
 use std::alloc::System;
 
 use athena_core::ConvergencePolicy;
-use harmonia::{FixedRelaxation, Relaxation};
+use harmonia::{
+    FixedRelaxation, FullRelaxation, IdentityTransfer, PairComponents, PairWorkspace, Relaxation,
+};
 use mnemosyne::counting::{AllocationDelta, CountingAllocator, measure};
 
-use support::{LastObserver, LinearPartition, Scaffold, linear_pair, solve};
+use support::{Dimensions, LastObserver, LinearPartition, Scaffold, linear_pair, solve};
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator<System> = CountingAllocator::new(System);
 
 #[test]
 fn workspace_allocates_only_working_states_and_interfaces() {
-    let partition = LinearPartition {
-        source: 1.0_f64,
-        gain: 0.1,
+    let first = Dimensions {
+        state: 3,
+        input: 5,
+        output: 7,
     };
-    let (_pair, delta) = measure(|| linear_pair::<f64, 1, 1>(partition, partition));
+    let second = Dimensions {
+        state: 11,
+        input: first.output,
+        output: first.input,
+    };
+    let model = PairComponents::new(
+        first,
+        second,
+        IdentityTransfer,
+        IdentityTransfer,
+        FullRelaxation,
+    );
+    let (workspace, delta) = measure(|| PairWorkspace::<f64>::for_model(&model));
+    let _workspace = workspace.expect("asymmetric interfaces match");
 
-    assert_eq!(delta.allocations, 8);
+    assert_eq!(delta.allocations, 1);
     assert_eq!(delta.reallocations, 0);
-    assert_eq!(delta.bytes_allocated, 8 * size_of::<f64>());
+    let entries = first.state + second.state + 3 * (first.input + second.input);
+    assert_eq!(delta.bytes_allocated, entries * size_of::<f64>());
 }
 
 #[test]

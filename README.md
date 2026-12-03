@@ -58,8 +58,9 @@ slices unchanged. The model is outside that transaction: partitions may retain
 the state of the last attempted evaluation. Stateful relaxation history is
 scoped to one window, so a new solve starts Aitken from its clamped unit factor
 while reusing previously allocated capacity. Workspace allocation occurs during
-construction; repeated solves with Harmonia's borrowed transfer policies reuse
-fixed boxed slices without allocation.
+construction. One backing allocation holds all eight state and interface
+buffers, and repeated solves with Harmonia's borrowed transfer policies
+reuse disjoint slices without allocation.
 
 A solve reads the model's declared dimensions and validates its workspace
 before resetting relaxation or calling partition checkpoint, restore, advance,
