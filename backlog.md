@@ -2,7 +2,6 @@
 
 [Atlas v1 dependency backlog and release checklist](docs/atlas-v1-handoffs.md)
 
-
 <a id="harmonia-stable-qualification"></a>
 ## HARMONIA-STABLE-QUALIFICATION — harmonia stable-release qualification [patch] — todo
 - priority: verification; milestone: M-consumer-validation; basis: `3f3b0fd49273`.
