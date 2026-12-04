@@ -18,6 +18,15 @@ pub enum TransferError {
         /// Source slice length.
         source_dimension: usize,
     },
+    /// A const-generic contiguous source region lies outside the source slice.
+    SourceRange {
+        /// First requested source index.
+        start: usize,
+        /// Number of requested entries.
+        length: usize,
+        /// Source slice length.
+        source_dimension: usize,
+    },
 }
 
 impl fmt::Display for TransferError {
@@ -33,6 +42,14 @@ impl fmt::Display for TransferError {
             } => write!(
                 formatter,
                 "transfer source index {index} is outside dimension {source_dimension}"
+            ),
+            Self::SourceRange {
+                start,
+                length,
+                source_dimension,
+            } => write!(
+                formatter,
+                "transfer source range at {start} with length {length} is outside dimension {source_dimension}"
             ),
         }
     }

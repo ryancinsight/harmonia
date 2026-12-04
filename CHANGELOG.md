@@ -2,6 +2,19 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.2.0
+
+### Added
+
+- Add a const-generic contiguous range transfer that borrows the source
+  without copying into scratch. Report out-of-bounds ranges with typed errors.
+- Verify a three-to-two coupling window against an analytical solution and
+  compare caller-restored retry telemetry with a fresh solve.
+
+### Changed
+
+- Share scratch dimension validation across static transfer policies.
+
 ## 0.1.9
 
 ### Changed

@@ -53,6 +53,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 [M-contract-proof](milestones.md#M-contract-proof)
 
 - [ ] **v0.2.0 — Contract qualification.** Close the analytical mismatched-dimension transfer and rejected-window replay oracles. Run locked tests and doctests.
+  The candidate adds a three-to-two contiguous source transfer and a caller-restored retry test with bitwise output and residual-trace comparisons. Record default-branch CI after the baseline candidate lands.
 - [ ] **v0.2.1 — Transfer weights.** Test exact constant-field reproduction and a separately verified weighted-sum balance with a conservative fixture map. Keep replication and arbitrary index maps out of the conservation claim.
 - [ ] **v0.2.2 — Transfer boundaries.** Probe invalid indices, wrong result lengths in both directions, empty and mismatched interfaces, and borrowed/scratch path equivalence. Check typed rejection and unchanged inputs.
 - [ ] **v0.2.3 — Window failure matrix.** Map current error tests to public variants. Fill gaps for both partitions, transfer, relaxation, invalid time/workspace, nonfinite norms and iteration exhaustion. Check all four caller slices bitwise.

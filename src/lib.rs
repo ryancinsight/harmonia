@@ -33,4 +33,4 @@ pub use relaxation::{
     AitkenRelaxation, FixedRelaxation, FullRelaxation, InvalidAitkenRelaxation, InvalidRelaxation,
     Relaxation, RelaxationError,
 };
-pub use transfer::{IdentityTransfer, IndexTransfer, Transfer, TransferError};
+pub use transfer::{IdentityTransfer, IndexTransfer, RangeTransfer, Transfer, TransferError};

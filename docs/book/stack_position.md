@@ -48,9 +48,9 @@ documentation. A partition's state and interface arrive as `&mut [T]` and
 - the `Partition<T>` contract and the typed `Substep<T>` handed to each advance;
 - the transactional two-partition Jacobi fixed-point loop, `PartitionedPair`,
   and its all-or-nothing commit;
-- the `Transfer<T>` contract and its `IdentityTransfer` and
-  `IndexTransfer<SOURCE>` policies, returning `Cow<'a, [T]>` so a transfer
-  borrows rather than allocates;
+- the `Transfer<T>` contract and its `IdentityTransfer`,
+  `IndexTransfer<SOURCE>`, and `RangeTransfer<START, LENGTH>` policies,
+  returning `Cow<'a, [T]>` to preserve source and scratch borrows;
 - the `Relaxation<T>` contract and the `FullRelaxation`, `FixedRelaxation<T>`,
   and `AitkenRelaxation<T>` policies of Chapter 2;
 - `PairWorkspace`, which allocates once and validates every dimension against
@@ -89,6 +89,16 @@ Chapter 2 and build a preconditioner from it. One that does not know can couple
 any two partitions that can be advanced and can export an interface — and pays
 for that with a caller-implemented trait and with the relaxation policy having
 no information about where the bad eigenvalue comes from.
+
+## Contiguous interface selection
+
+Use `RangeTransfer<START, LENGTH>` when a receiver consumes a contiguous
+region of a larger export. Both parameters are known at compile time.
+The transfer checks the caller's scratch length and returns a borrow of
+the selected source entries. It performs no element copies, and the workspace
+continues to reserve scratch under the common transfer contract.
+The [three-to-two fixture](https://github.com/ryancinsight/harmonia/blob/main/tests/workspace_contract/matrices.rs)
+checks the coupled solution against its analytical fixed point.
 
 ## Static composition
 

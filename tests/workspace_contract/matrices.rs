@@ -457,3 +457,51 @@ fn compatible_replication_transfer_solves_the_linear_system() {
     assert!((second_input[0] - 20.0 / 3.0).abs() < 1e-9);
     assert!(calls.get() > 0);
 }
+
+#[test]
+fn contiguous_three_to_two_transfer_solves_the_analytical_system() {
+    let calls = Rc::new(Cell::new(0));
+    let mut first = sized_partition(0.25, &calls);
+    first.output = 3;
+    let mut second = sized_partition(0.125, &calls);
+    second.input = 2;
+    let model = PairComponents::new(
+        first,
+        second,
+        RangeTransfer::<1, 2>,
+        IdentityTransfer,
+        FullRelaxation,
+    );
+    let mut pair = PartitionedPair::<_, f64, 1, 1>::for_model(model)
+        .expect("the slice matches the receiving dimension");
+    let (mut first_state, mut second_state, mut first_input, mut second_input) =
+        ([1.0], [2.0], [0.0], [0.0, 0.0]);
+    let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
+
+    let report = pair
+        .solve_window(
+            instant(),
+            window(),
+            &mut first_state,
+            &mut second_state,
+            &mut first_input,
+            &mut second_input,
+            &policy,
+            &mut NoObserver,
+        )
+        .expect("the contracting two-partition system converges");
+
+    // At a fixed point, a = 2 + b/4 and b = 3 + (2a + 3a)/8.
+    let [a, b] = [88.0 / 27.0, 136.0 / 27.0];
+    let actual = [
+        first_state[0],
+        second_state[0],
+        first_input[0],
+        second_input[0],
+        second_input[1],
+    ];
+    for (actual, exact) in actual.into_iter().zip([a, b, b, 2.0 * a, 3.0 * a]) {
+        assert!((actual - exact).abs() < 1e-9);
+    }
+    assert!(report.iterations > 1);
+}
