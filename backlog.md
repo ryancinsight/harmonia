@@ -13,7 +13,8 @@ contains `0.1.5`, edition 2024, Rust 1.95, default `std`, and a
 `no_std + alloc` library path. [Its CI](https://github.com/ryancinsight/harmonia/actions/runs/47131723908)
 passed. The Cargo index records `0.1.5` as unyanked with SHA-256
 `dc616284b997e0b6d275800d20249c15d579cae1989f33293e22ffb2775ec647`.
-Verify the downloaded archive and VCS identity in sprint `0.1.6`.
+The [archive receipt](docs/atlas-v1-handoffs.md#harmonia-015-archive-receipt) binds
+the checksum to the source revision and records the extracted package checks.
 
 [PR #113](https://github.com/ryancinsight/harmonia/pull/113)
 moved Athena Core and the development allocator to the registry,

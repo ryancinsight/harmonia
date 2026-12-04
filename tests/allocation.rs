@@ -104,7 +104,7 @@ fn extreme_fixed_relaxation_allocates_nothing() {
 }
 
 #[test]
-fn aitken_keeps_two_allocations_and_reuses_them_after_rejection() {
+fn aitken_uses_one_compact_allocation_and_reuses_it_after_rejection() {
     use harmonia::{AitkenRelaxation, RelaxationError};
 
     let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1e-12).expect("valid bounds");
@@ -118,11 +118,11 @@ fn aitken_keeps_two_allocations_and_reuses_them_after_rejection() {
             .update_pair(&mut first, &[0.5; 8], &mut second, &[1.0; 5])
             .expect("history update");
     });
-    assert_eq!(setup.allocations, 2);
+    assert_eq!(setup.allocations, 1);
     assert_eq!(setup.reallocations, 0);
     assert_eq!(
         setup.bytes_allocated,
-        4 * (first.len() + second.len()) * size_of::<f64>()
+        3 * (first.len() + second.len()) * size_of::<f64>()
     );
 
     let (rejected, reuse) = measure(|| {
