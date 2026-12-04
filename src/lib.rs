@@ -10,6 +10,7 @@
 #![deny(missing_docs)]
 
 extern crate alloc;
+mod rounding;
 
 /// Coupling algorithms and reusable workspaces.
 pub mod coupling;

@@ -1,5 +1,7 @@
 use eunomia::{NumericElement, RealField};
 
+use crate::rounding::two_sum;
+
 /// Native-precision Euclidean norms of the unrelaxed defect and candidate.
 pub(super) fn pair_metrics<T: RealField>(
     first_current: &[T],
@@ -130,9 +132,7 @@ struct CompensatedSum<T> {
 impl<T: RealField> CompensatedSum<T> {
     /// `TwoSum` recovers the addition residual; renormalize the carried tail.
     fn add(&mut self, high: T, low: T) {
-        let sum = self.high + high;
-        let virtual_high = sum - self.high;
-        let error = (self.high - (sum - virtual_high)) + (high - virtual_high);
+        let (sum, error) = two_sum(self.high, high);
         let tail = (self.low + low) + error;
         self.high = sum + tail;
         self.low = tail - (self.high - sum);

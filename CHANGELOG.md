@@ -2,6 +2,17 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.1.9
+
+### Changed
+
+- Evaluate each fixed-relaxation update once on pairs with 4 to 16 entries.
+  Temporary stack storage preserves transactional validation without heap
+  allocation.
+- Share the compensated sum primitive between coupling metrics and
+  relaxation. Reuse the already-rounded difference during fixed updates.
+- Enforce local lint expectations with a Clippy allowance guard.
+
 ## 0.1.8
 
 ### Changed

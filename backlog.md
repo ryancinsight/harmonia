@@ -59,16 +59,7 @@ failed-step rollback and restart evidence.
 - Depends on: index visibility, which is recorded above. Reuse 0.1.5 for
   evidence-only work if it qualifies.
 
-<a id="atlas-harmonia-allowattr-008"></a>
-### ATLAS-HARMONIA-ALLOWATTR-008 — Scope test fixture lint handling — todo
-
-- priority: tightening
-- milestone: M-baseline
-- basis: [fixture module](tests/support/mod.rs)
-- Outcome and acceptance: remove the blanket dead-code allowance by
-  eliminating unused fixtures or using justified local expectations. Verify
-  the target feature combinations under the repository Clippy floor.
-- Depends on: none. Target sprint 0.1.9.
+The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia-allowattr-008).
 
 <a id="atlas-harmonia-transfer-004"></a>
 ### ATLAS-HARMONIA-TRANSFER-004 — Prove transfer consistency and balance — todo
