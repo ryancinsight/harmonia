@@ -15,8 +15,8 @@ use super::{InvalidAitkenRelaxation, Relaxation, RelaxationError, slice::validat
 #[derive(Clone, Debug)]
 pub struct AitkenRelaxation<T> {
     parameters: Parameters<T>,
-    history: Vec<Component<T>>,
-    pending: Vec<Component<T>>,
+    components: Vec<Slot<T>>,
+    has_history: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -30,6 +30,12 @@ struct Parameters<T> {
 struct Component<T> {
     residual: T,
     factor: T,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Slot<T> {
+    accepted: Component<T>,
+    next_factor: T,
 }
 
 impl<T> AitkenRelaxation<T>
@@ -74,8 +80,8 @@ where
                 maximum,
                 residual_tolerance,
             },
-            history: Vec::new(),
-            pending: Vec::new(),
+            components: Vec::new(),
+            has_history: false,
         })
     }
 
@@ -133,45 +139,68 @@ impl<T: RealField> Parameters<T> {
     }
 }
 
-fn prepare_pair<T, F>(
-    interfaces: [(&[T], &[T]); 2],
-    mut pending: &mut [Component<T>],
-    factor_for: F,
-) -> Result<(), RelaxationError>
-where
-    T: RealField,
-    F: Fn(usize, T) -> Option<T>,
-{
-    let mut offset = 0;
-    for (current, candidate) in interfaces {
-        let (staged, rest) = pending.split_at_mut(current.len());
-        for (index, ((&current, &candidate), component)) in
-            current.iter().zip(candidate).zip(staged).enumerate()
-        {
-            let index = offset + index;
-            let error = RelaxationError::NonFinite { index };
-            if !current.is_finite() || !candidate.is_finite() {
-                return Err(error);
-            }
-            let residual = candidate - current;
-            if !residual.is_finite() {
-                return Err(error);
-            }
-            let factor = factor_for(index, residual).ok_or(error)?;
-            if !factor.scalar_fmadd(residual, current).is_finite() {
-                return Err(error);
-            }
-            *component = Component { residual, factor };
+fn update_pair_slices<T: RealField>(
+    [(first, first_candidate), (second, second_candidate)]: [(&mut [T], &[T]); 2],
+    slots: &mut [Slot<T>],
+    stage: impl Fn(&mut Slot<T>, T) -> Option<T>,
+    factor_for: impl Fn(&Slot<T>) -> T,
+) -> Result<(), RelaxationError> {
+    let second_offset = first.len();
+    let (first_slots, second_slots) = slots.split_at_mut(second_offset);
+    prepare_slice(first, first_candidate, first_slots, 0, &stage)?;
+    prepare_slice(
+        second,
+        second_candidate,
+        second_slots,
+        second_offset,
+        &stage,
+    )?;
+
+    // Recomputing each residual during commit avoids storing a second one.
+    apply_slice(first, first_candidate, first_slots, &factor_for);
+    apply_slice(second, second_candidate, second_slots, &factor_for);
+    Ok(())
+}
+
+fn prepare_slice<T: RealField>(
+    current: &[T],
+    candidate: &[T],
+    slots: &mut [Slot<T>],
+    offset: usize,
+    factor_for: &impl Fn(&mut Slot<T>, T) -> Option<T>,
+) -> Result<(), RelaxationError> {
+    for (index, ((&current, &candidate), slot)) in
+        current.iter().zip(candidate).zip(slots).enumerate()
+    {
+        let error = RelaxationError::NonFinite {
+            index: offset + index,
+        };
+        if !current.is_finite() || !candidate.is_finite() {
+            return Err(error);
         }
-        offset += current.len();
-        pending = rest;
+        let residual = candidate - current;
+        if !residual.is_finite() {
+            return Err(error);
+        }
+        let factor = factor_for(slot, residual).ok_or(error)?;
+        if !factor.scalar_fmadd(residual, current).is_finite() {
+            return Err(error);
+        }
     }
     Ok(())
 }
 
-fn apply_slice<T: RealField>(current: &mut [T], history: &[Component<T>]) {
-    for (value, component) in current.iter_mut().zip(history) {
-        *value = component.factor.scalar_fmadd(component.residual, *value);
+fn apply_slice<T: RealField>(
+    current: &mut [T],
+    candidate: &[T],
+    slots: &mut [Slot<T>],
+    factor_for: &impl Fn(&Slot<T>) -> T,
+) {
+    for ((value, &target), slot) in current.iter_mut().zip(candidate).zip(slots) {
+        let residual = target - *value;
+        let factor = factor_for(slot);
+        *value = factor.scalar_fmadd(residual, *value);
+        slot.accepted = Component { residual, factor };
     }
 }
 
@@ -212,7 +241,7 @@ where
     T: RealField,
 {
     fn begin_window(&mut self) {
-        self.history.clear();
+        self.has_history = false;
     }
 
     fn update_pair(
@@ -227,41 +256,62 @@ where
 
         let first_len = first_current.len();
         let total_len = first_len + second_current.len();
-        let zero = <T as NumericElement>::ZERO;
-        self.pending.resize(
-            total_len,
-            Component {
-                residual: zero,
-                factor: zero,
-            },
-        );
-        let interfaces = [
-            (&*first_current, first_candidate),
-            (&*second_current, second_candidate),
-        ];
+        let previous_len = self.components.len();
+        if total_len > previous_len {
+            let zero = <T as NumericElement>::ZERO;
+            self.components.resize(
+                total_len,
+                Slot {
+                    accepted: Component {
+                        residual: zero,
+                        factor: zero,
+                    },
+                    next_factor: zero,
+                },
+            );
+        }
+        let active = &mut self.components[..total_len];
         let parameters = self.parameters;
-        if self.history.len() == total_len {
-            let history = &self.history;
-            prepare_pair(interfaces, &mut self.pending, |index, residual| {
-                parameters.factor_for(history[index], residual)
-            })?;
+        let prepared = if self.has_history && previous_len == total_len {
+            update_pair_slices(
+                [
+                    (first_current, first_candidate),
+                    (second_current, second_candidate),
+                ],
+                active,
+                |slot, residual| {
+                    let factor = parameters.factor_for(slot.accepted, residual)?;
+                    slot.next_factor = factor;
+                    Some(factor)
+                },
+                |slot| slot.next_factor,
+            )
         } else {
             let initial_factor = parameters.clamp_factor(<T as NumericElement>::ONE);
-            prepare_pair(interfaces, &mut self.pending, |_, _| Some(initial_factor))?;
+            update_pair_slices(
+                [
+                    (first_current, first_candidate),
+                    (second_current, second_candidate),
+                ],
+                active,
+                |_, _| Some(initial_factor),
+                |_| initial_factor,
+            )
+        };
+        if let Err(error) = prepared {
+            self.components.truncate(previous_len);
+            return Err(error);
         }
 
-        // A rejected update leaves caller values and the last accepted history intact.
-        core::mem::swap(&mut self.history, &mut self.pending);
-        let (first_history, second_history) = self.history.split_at(first_len);
-        apply_slice(first_current, first_history);
-        apply_slice(second_current, second_history);
+        self.components.truncate(total_len);
+        self.has_history = true;
         Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{AitkenRelaxation, Component, Relaxation, RelaxationError, scaled_secant};
+    use super::{AitkenRelaxation, Component, Relaxation, RelaxationError, Slot, scaled_secant};
     use eunomia::{NumericElement, RealField};
 
     fn check_cancelled_factors<T: RealField>(maximum: T, smallest: T) {
@@ -302,7 +352,11 @@ mod tests {
             residual: one,
             factor: maximum,
         };
-        policy.history = alloc::vec![previous];
+        policy.components.push(Slot {
+            accepted: previous,
+            next_factor: zero,
+        });
+        policy.has_history = true;
         let mut current = [zero];
         let mut other = [];
         // -MAX * 1 / (1/2 - 1) is genuinely out of range. Failure must
@@ -312,17 +366,17 @@ mod tests {
             Err(RelaxationError::NonFinite { index: 0 })
         );
         assert_eq!(current, [zero]);
-        assert_eq!(policy.history, [previous]);
+        assert_eq!(policy.components[0].accepted, previous);
         policy
             .update_pair(&mut current, &[zero], &mut other, &[])
             .expect("the same history gives a finite factor MAX for a zero residual");
         assert_eq!(current, [zero]);
         assert_eq!(
-            policy.history,
-            [Component {
+            policy.components[0].accepted,
+            Component {
                 residual: zero,
                 factor: maximum
-            }]
+            }
         );
     }
 

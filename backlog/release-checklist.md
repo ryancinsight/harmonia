@@ -40,12 +40,13 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 - [x] **v0.1.4 — Historical Git line.** CHANGELOG records fixed-relaxation finite-range and rounding repair.
 - [x] **v0.1.5 — Registry baseline.** Credit #113 and the registry index entry. Capture the archive checksum and VCS receipt under 0.1.6.
 - [ ] **v0.1.6 — Release receipt.** Download and hash 0.1.5, inspect its normalized manifest and VCS metadata, and check its exact API against the Git consumer pin. If the baseline qualifies unchanged, this sprint needs only an evidence record.
-  The [0.1.6 source candidate](https://github.com/ryancinsight/harmonia/pull/115) consolidates eight buffers into one allocation. Keep the 0.1.5 archive receipt open until its checksum and source are verified.
+  The [0.1.6 source candidate](https://github.com/ryancinsight/harmonia/pull/115) consolidates eight buffers into one allocation. The [0.1.5 archive receipt](../docs/atlas-v1-handoffs.md#harmonia-015-archive-receipt) records the matching checksum, VCS revision, and extracted builds. The Git consumer API comparison is pending.
 - [ ] **v0.1.7 — Provider identity.** Capture lock and feature trees for Ares and CFDrs. Test that their `ConvergencePolicy` and observers share Harmonia’s Athena Core source where used. Capture the Horae Time and Eunomia identities too.
-  Ares [#117](https://github.com/ryancinsight/ares/pull/117) adopted the registry cohort and passed the structural-window test. CFDrs still uses Git Harmonia and Git Athena. The [handoff](../docs/atlas-v1-handoffs.md#consumer-registry-evidence) records both resolved cohorts. This candidate also qualifies the shared norm reduction.
+  Ares [#117](https://github.com/ryancinsight/ares/pull/117) adopted the registry cohort and passed the structural-window test. CFDrs [#614](https://github.com/ryancinsight/CFDrs/pull/614) adopted the registry pair with `std` and verified its workspace archives. The [handoff](../docs/atlas-v1-handoffs.md#consumer-registry-evidence) records both migration receipts. This candidate also qualifies the shared norm reduction.
 - [ ] **v0.1.8 — Performance baseline.** On 0.1.5 measure setup bytes, borrowed and scratch-backed steady-state solves, and rejected/retried windows. Compare construction against the eight-allocation 0.1.5 fixture and verify zero Harmonia allocations during reuse.
   The 0.1.8 candidate prepares shared window timing once. Check distinct and equal ratios, endpoint rounding, partition error order, and allocation-free replay.
 - [ ] **v0.1.9 — Board and gate hygiene.** Resolve ALLOWATTR-008, run Atlas board lint and lock/feature checks, and update the handoff with the archive receipt or its blocker.
+  This candidate consolidates Aitken history into one allocation and keeps the post-rejection capacity reuse check. The full Atlas board and release gates remain open.
 
 ## v0.2.x — Two-partition contract proof
 

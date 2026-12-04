@@ -2,6 +2,14 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.1.9
+
+### Changed
+
+- Keep Aitken's accepted residual and factor alongside one staged factor
+  in a single allocation. Reuse the storage across coupling windows and
+  keep accepted history intact if an update is rejected.
+
 ## 0.1.8
 
 ### Changed

@@ -132,6 +132,32 @@ fn aitken_failures_are_transactional_for_interfaces_and_history() {
 }
 
 #[test]
+fn rejected_growth_preserves_accepted_history_for_the_original_shape() {
+    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
+        .expect("invariant: valid Aitken configuration");
+    let mut first = [0.0];
+    let mut second = [0.0];
+    policy
+        .update_pair(&mut first, &[1.0], &mut second, &[2.0])
+        .expect("slots contain accepted history");
+
+    let mut larger_first = [first[0], 0.0, 0.0, 0.0, 0.0];
+    let before = larger_first.map(f64::to_bits);
+    assert_eq!(
+        policy.update_pair(&mut larger_first, &[0.5; 5], &mut second, &[f64::NAN]),
+        Err(RelaxationError::NonFinite { index: 5 })
+    );
+    assert_eq!(larger_first.map(f64::to_bits), before);
+    assert_eq!(second[0].to_bits(), 2.0_f64.to_bits());
+
+    policy
+        .update_pair(&mut first, &[0.5], &mut second, &[1.0])
+        .expect("the retry uses the original shape's factors");
+    assert_close(first[0], 2.0 / 3.0);
+    assert_close(second[0], 4.0 / 3.0);
+}
+
+#[test]
 fn aitken_reports_pair_dimensions_without_mutating_state() {
     let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
         .expect("invariant: valid Aitken configuration");

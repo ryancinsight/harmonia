@@ -49,7 +49,26 @@ Pre-migration evidence: [CFDrs #612](https://github.com/ryancinsight/CFDrs/pull/
 ### Consumer registry evidence
 
 - [Ares at `2d2069c2`](https://github.com/ryancinsight/ares/blob/2d2069c2051e51827586ebdaabef6c1aa00955c5/Cargo.lock) resolves one registry copy each of `harmonia-coupling 0.1.5`, `athena-core 0.4.0`, `horae-time 0.4.0` and `eunomia 0.12.1`. Its manifest requests Harmonia with default features disabled. The [locked CI run](https://github.com/ryancinsight/ares/actions/runs/47158392009/job/144438662944) passed the structural reject/retry and interface-work test. Standalone archive evidence remains open.
-- [CFDrs at `101b5641`](https://github.com/ryancinsight/CFDrs/blob/101b56412ada105f79aa37a1874d15a8bb8487ba/Cargo.lock) still resolves Harmonia 0.1.4 and Athena Core 0.4.0 from Git. Horae Time 0.4.0 and Eunomia 0.12.1 both resolve from the registry. Migrate the shared provider sources together and run the CFDrs product acceptance path.
+- [CFDrs #614](https://github.com/ryancinsight/CFDrs/pull/614) migrated
+  Harmonia 0.1.5 with `std` and Athena Core 0.4.0 to registry sources.
+  Its receipt covers the 2D test suite and offline verification of all 11
+  workspace archives. The specific coupled-network conservation,
+  rollback and restart acceptance cases remain open.
+
+### Harmonia 0.1.5 archive receipt
+
+- The downloaded archive hashes to
+  `dc616284b997e0b6d275800d20249c15d579cae1989f33293e22ffb2775ec647`,
+  matching the unyanked 0.1.5 Cargo index entry. Its VCS metadata records
+  [`d79f9392`](https://github.com/ryancinsight/harmonia/commit/d79f93924d982bea9b441c25b389efb4a66e9a26)
+  at the repository root. `Cargo.toml.orig` matches that revision's manifest
+  byte for byte. The normalized manifest matches the index feature and
+  dependency entries.
+- From the extracted archive on arm64 macOS, Rust 1.95 passed
+  `cargo check --locked --offline --no-default-features`. Rust 1.97.0
+  passed `cargo test --locked --offline --all-features` with 94 tests
+  and doctests. The prior Git consumer API comparison and independent
+  consumer acceptance remain separate checklist items.
 
 ### Manifest migration
 
