@@ -268,6 +268,27 @@ fn transfer_failures_are_transactional_in_both_directions() {
 }
 
 #[test]
+fn first_partition_failure_precedes_second_timing_error() {
+    let mut pair = faulty_pair::<1, 2>(
+        Faulty {
+            advance_failure: Some(0),
+            ..Faulty::HEALTHY
+        },
+        Faulty::HEALTHY,
+    );
+    let error = Caller::nominal().rejection(&mut pair, instant(), window(f64::from_bits(1)), 2);
+    assert_eq!(error, CouplingError::First(Fault::Advance { substep: 0 }));
+}
+
+#[test]
+fn single_step_rejects_a_window_rounded_away_at_its_start() {
+    let mut pair = constant_pair(IdentityTransfer, IdentityTransfer, FullRelaxation);
+    let start = Instant::new(Time::from_base(1.0)).expect("finite instant");
+    let error = Caller::nominal().rejection(&mut pair, start, window(0.5 * f64::EPSILON), 2);
+    assert_eq!(error, CouplingError::Time(TimeError::NonPositiveStep));
+}
+
+#[test]
 fn relaxation_failure_is_transactional() {
     let mut pair = constant_pair(IdentityTransfer, IdentityTransfer, RejectingRelaxation);
 

@@ -2,6 +2,14 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.1.8
+
+### Changed
+
+- Reuse the typed window endpoint and each distinct subcycle step across
+  fixed-point evaluations. Single-step partitions also reuse the rounded
+  duration to the endpoint.
+
 ## 0.1.7
 
 ### Changed

@@ -3,14 +3,15 @@ use athena_core::{ConvergencePolicy, IterationObserver, IterationState};
 use eunomia::RealField;
 use horae::{
     subcycling::{SubcycleError, SubcyclePlan},
-    time::{Instant, StepSize, TimeError},
+    time::{Instant, StepSize},
 };
 
-use crate::{PairModel, Partition, Relaxation, Substep, Transfer};
+use crate::{PairModel, Partition, Relaxation, Transfer};
 
 use super::{
     CouplingError, CouplingReport, PairConstructionError, PairWorkspace,
     metrics::pair_metrics,
+    timing::{TimingError, WindowTiming},
     workspace::{PartitionBuffers, validate_dimension, validate_transfer},
 };
 
@@ -125,13 +126,20 @@ where
         self.model.relaxation_mut().begin_window();
         let first_checkpoint = self.model.first().checkpoint();
         let second_checkpoint = self.model.second().checkpoint();
+        let endpoint = start.advance(window);
+        let first_timing = WindowTiming::prepare::<FIRST_SUBSTEPS>(start, window, endpoint);
+        let second_timing = if FIRST_SUBSTEPS == SECOND_SUBSTEPS {
+            first_timing
+        } else {
+            WindowTiming::prepare::<SECOND_SUBSTEPS>(start, window, endpoint)
+        };
 
         for iteration in 1..=policy.max_iterations() {
             Self::advance_and_export(
                 &mut self.model,
                 &mut buffers,
                 start,
-                window,
+                [first_timing, second_timing],
                 [first_state, second_state],
                 &first_checkpoint,
                 &second_checkpoint,
@@ -234,7 +242,7 @@ where
         model: &mut M,
         [first, second]: &mut [PartitionBuffers<'_, T>; 2],
         start: Instant<T>,
-        window: StepSize<T>,
+        [first_timing, second_timing]: [Result<WindowTiming<T>, TimingError>; 2],
         [first_initial, second_initial]: [&[T]; 2],
         first_checkpoint: &<M::First as Partition<T>>::Checkpoint,
         second_checkpoint: &<M::Second as Partition<T>>::Checkpoint,
@@ -246,22 +254,24 @@ where
         model.second_mut().restore(second_checkpoint);
         first.work.copy_from_slice(first_initial);
         second.work.copy_from_slice(second_initial);
-        advance_window::<T, _, FIRST_SUBSTEPS>(
-            model.first_mut(),
+        // Report a timing error only when its partition would run. The
+        // first partition can fail before the second timing is consulted.
+        let first_partition = model.first_mut();
+        first_timing?.advance::<_, _, _, FIRST_SUBSTEPS>(
+            first_partition,
             start,
-            window,
             first.work,
             first.guess,
-        )
-        .map_err(|error| map_step(error, CouplingError::First))?;
-        advance_window::<T, _, SECOND_SUBSTEPS>(
-            model.second_mut(),
+            CouplingError::First,
+        )?;
+        let second_partition = model.second_mut();
+        second_timing?.advance::<_, _, _, SECOND_SUBSTEPS>(
+            second_partition,
             start,
-            window,
             second.work,
             second.guess,
-        )
-        .map_err(|error| map_step(error, CouplingError::Second))?;
+            CouplingError::Second,
+        )?;
         model
             .first()
             .export(first.work, first.output)
@@ -297,53 +307,4 @@ where
         .map_err(CouplingError::Transfer)?;
     validate_dimension(result_role, destination_len, result.len())?;
     Ok(result)
-}
-
-enum WindowStepError<E> {
-    Time(TimeError),
-    Subcycle(SubcycleError),
-    Partition(E),
-}
-
-fn advance_window<T, P, const SUBSTEPS: usize>(
-    partition: &mut P,
-    start: Instant<T>,
-    window: StepSize<T>,
-    state: &mut [T],
-    input: &[T],
-) -> Result<(), WindowStepError<P::Error>>
-where
-    T: RealField,
-    P: Partition<T>,
-{
-    let plan = SubcyclePlan::<SUBSTEPS>::new().map_err(WindowStepError::Subcycle)?;
-    let child = plan.child_step(window).map_err(WindowStepError::Subcycle)?;
-    let endpoint = start.advance(window).map_err(WindowStepError::Time)?;
-    let mut cursor = start;
-
-    for index in 0..SUBSTEPS {
-        let size = if index + 1 == SUBSTEPS {
-            endpoint
-                .duration_since(cursor)
-                .map_err(WindowStepError::Time)?
-        } else {
-            child
-        };
-        partition
-            .advance(Substep::new(cursor, size, index, SUBSTEPS), state, input)
-            .map_err(WindowStepError::Partition)?;
-        cursor = cursor.advance(size).map_err(WindowStepError::Time)?;
-    }
-    Ok(())
-}
-
-fn map_step<T, E, FirstError, SecondError>(
-    error: WindowStepError<E>,
-    wrap: fn(E) -> CouplingError<T, FirstError, SecondError>,
-) -> CouplingError<T, FirstError, SecondError> {
-    match error {
-        WindowStepError::Time(error) => CouplingError::Time(error),
-        WindowStepError::Subcycle(error) => CouplingError::Subcycle(error),
-        WindowStepError::Partition(error) => wrap(error),
-    }
 }
