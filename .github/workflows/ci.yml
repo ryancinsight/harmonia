@@ -13,6 +13,9 @@ env:
   CARGO_INCREMENTAL: "0"
 
 jobs:
+  lockfile:
+    uses: ryancinsight/atlas/.github/workflows/lockfile-guard.yml@f6b7d7009dd505b8f77ec0c3927276a3482a62af
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 30
