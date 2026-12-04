@@ -1,6 +1,6 @@
 # harmonia Atlas v1 release handoffs
 
-Atlas audited [`373e19dc`](https://github.com/ryancinsight/harmonia/commit/373e19dc8bbd90ba37b1dd4a0e7ebedd7c0e2ca6) on 2026-12-02. That historical 0.1.4 Git baseline predates the 0.1.5 registry release. Follow the [local checklist](../backlog/release-checklist.md) for exact crate version slots and archive receipts.
+Atlas audited [`373e19dc`](https://github.com/ryancinsight/harmonia/commit/373e19dc8bbd90ba37b1dd4a0e7ebedd7c0e2ca6) on 2026-12-02. That historical 0.1.4 Git baseline predates the 0.1.5 registry release. Follow the [local checklist](release-checklist.md) for exact crate version slots and archive receipts.
 
 [Atlas provider and consumer contracts](https://github.com/ryancinsight/atlas/blob/a126c0e81cb5838f98be61808035f0dcd23b8423/docs/coordination/v1-release/README.md#provider-changes-and-consumer-acceptance) · [Atlas patch sprint checklist](https://github.com/ryancinsight/atlas/blob/a126c0e81cb5838f98be61808035f0dcd23b8423/docs/coordination/v1-release/sprints.md) · [Full crate dependency inventory](https://github.com/ryancinsight/atlas/blob/a126c0e81cb5838f98be61808035f0dcd23b8423/docs/coordination/v1-release/dependencies.tsv)
 
@@ -67,8 +67,80 @@ Pre-migration evidence: [CFDrs #612](https://github.com/ryancinsight/CFDrs/pull/
 - From the extracted archive on arm64 macOS, Rust 1.95 passed
   `cargo check --locked --offline --no-default-features`. Rust 1.97.0
   passed `cargo test --locked --offline --all-features` with 94 tests
-  and doctests. The prior Git consumer API comparison and independent
-  consumer acceptance remain separate checklist items.
+  and doctests. Independent consumer acceptance remains a separate checklist
+  item; the [Git consumer comparison](#harmonia-015-against-the-git-consumer-pin)
+  follows.
+
+### Harmonia 0.1.5 against the Git consumer pin
+
+Before their registry migration both consumers pinned Harmonia Git revision
+`0e2f7f05` (package version 0.1.4).
+The comparison target is the 0.1.5 archive, whose source revision is `d79f9392`.
+
+- **Archive equals source.** The crates.io archive hashes to the checksum above.
+  Every tracked file of `d79f9392` appears in it. Apart from the normalized
+  `Cargo.toml` and `.cargo_vcs_info.json`, all 81 files are byte-identical to the
+  `d79f9392` blobs, including `Cargo.lock`, and `Cargo.toml.orig` equals the
+  tracked manifest. Checked on x86_64 Windows from the archive that Cargo
+  fetched, with `cmp` against `git show d79f9392:<path>`.
+- **Public API unchanged.** `cargo semver-checks` 0.51.0 on Rust 1.97.0 compared
+  `--baseline-rev 0e2f7f05` with `d79f9392`, started outside the stack overlay with
+  `--manifest-path` and the shared target directory. Default features and
+  `--only-explicit-features` (no `std`) each ran 202 checks: 202 pass, 58 skip,
+  no semver update required. The source diff removes only `pub(super)` workspace
+  fields, which are not public. Renaming `GridGeometry::value_count` in the
+  same setup fails `inherent_method_missing`, so the check detects a removed
+  public method.
+- **Provider source delta.** The manifest drops the Git `source` of
+  `athena-core` and of the Mnemosyne development dependency; version
+  requirements stay `0.4.0` and `0.10.2`. The `athena-core 0.4.0` registry
+  source is byte-identical to Athena Git `32bea816` (`src/`), the revision in
+  Harmonia's 0.1.4 lock and the `athena-core-v0.4.0` tag; the archive records
+  the same SHA. Athena Git `2be05424`, selected by the consumer locks, differs
+  from `32bea816` only in the `athena-core` manifest version line. Athena Git
+  `475a8afc` changes solver files and one `Termination::NonFinite` doc comment;
+  neither defines `ConvergencePolicy`, `IterationState` or `IterationObserver`,
+  the Athena types Harmonia uses. All three revisions are ancestors of Athena
+  `origin/main`. The 0.1.5 manifest lists Mnemosyne only under
+  `dev-dependencies`, and `cargo tree -e normal --locked` on the 0.1.9 default
+  shows no Mnemosyne, Melinoe or Themis package, so their lock entries moving
+  from Git to the registry do not reach the published normal graph.
+
+Limits. The comparison covers API shape and provider source, not behavior:
+0.1.5 also refactors the pair window (caller state reused as the snapshot,
+validated transfer results passed straight through), which the test suite and
+the product acceptance items cover. The comparison does not exercise Ares or
+CFDrs. Both consumers already migrated to registry sources before this record;
+the comparison confirms rather than gates that move.
+
+### Coupling workspace baseline
+
+A locked arm64 macOS release probe compared the published `0.1.5` archive
+linked above with the source at
+[`42b307d3`](https://github.com/ryancinsight/harmonia/commit/42b307d3282a3774b1e4735dcf4de7baf3b6d5ee),
+whose manifest selects `0.1.9`. Both used Rust 1.97.0, the default `std`
+feature, overflow checks, and the same locked providers. The probe ran the
+public pair solver with preallocated `f64` state and interface slices,
+synthetic linear partitions taking one and three substeps, and 15 iterations
+to converge. It compared output bits, iteration counts and bitwise caller
+slice preservation after a forced one-iteration rejection.
+
+| Entries per interface | Transfer and window path | 0.1.5 median | 0.1.9 median |
+| --- | --- | ---: | ---: |
+| 2 | Source borrow | 840 ns | 633 ns |
+| 2 | Scratch copy | 895 ns | 687 ns |
+| 2 | Scratch copy, reject then retry | 954 ns | 756 ns |
+| 1,024 | Source borrow | 352 µs | 198 µs |
+| 1,024 | Scratch copy | 355 µs | 200 µs |
+| 1,024 | Scratch copy, reject then retry | 377 µs | 211 µs |
+
+The table reports medians over nine interleaved release samples per
+configuration. Workspace setup fell from eight allocations to one with the
+same heap payload at each size, 128 bytes and 65,536 bytes respectively.
+Thread-local counters found zero allocations, reallocations and
+deallocations during reuse, including rejection and retry. The runtime
+evidence applies to the synthetic fixture. Ares and CFDrs product benchmarks
+remain part of their independent handoffs.
 
 ### Manifest migration
 
@@ -108,7 +180,9 @@ harmonia = { package = "harmonia-coupling", version = "0.1.5", default-features 
 - [ ] Check exact index versions, yanks, ownership, archive checksums and `.cargo_vcs_info.json`; compare Git source against the selected archive. Resolve Athena Core before Athena Leto, and Horae Civil Time independently. Athena Core depends normally on Eunomia; Athena Leto on Core, Eunomia, Leto, Leto Ops and tracing. Athena Leto's Mnemosyne Memory/Arena edges are dev-only. Verify normalized manifests recursively, including target/build/optional edges. Publish only missing or insufficient provider releases after their tests and review; do not republish existing versions.
 - [ ] Compare Harmonia's consumer pin and current default, regenerate Cargo.lock with Cargo (not hand edits), inspect source/feature deltas, and run overlay-free formatting, Clippy, all targets/features, default and no-default-feature tests/checks, no-std target checks at declared Rust 1.95 and release toolchain 1.97. Test finite extreme residuals, relaxation and rollback, interval/subcycle balance, and allocation-free workspace reuse. Run both consumers against the exact source candidate before irreversible publication.
 - [x] Select the stable package and library names and confirm 0.1.5 in the Cargo index. See the [release baseline](../backlog.md#release-baseline).
-- [ ] Bind the downloaded 0.1.5 archive to its checksum and VCS revision, then verify extracted and clean consumer builds. For subsequent candidates run `cargo package --locked` and `cargo publish --dry-run --locked` and use the authorized publishing lane.
+- [x] Bind the downloaded 0.1.5 archive to its checksum and VCS source. See the [archive receipt](#harmonia-015-archive-receipt).
+- [ ] Verify extracted and clean consumer builds. The extracted build passed for 0.1.5. Independent consumer builds remain open.
+- [ ] For later candidates, run `cargo package --locked` and `cargo publish --dry-run --locked` through the publishing lane.
 - [ ] Adopt Harmonia and Athena registry identities together in CFDrs and Ares, regenerate locks, inspect `cargo metadata --locked --all-features` and `cargo tree -d` / inverse provider trees; no unintended duplicate source IDs. Preserve CFDrs std and Ares no-default behavior.
 - [x] Ares: [#116](https://github.com/ryancinsight/ares/pull/116) delivers the structural window, traction/displacement balance, rejection and retry on the Git cohort.
 - [ ] Ares: solid and operator can qualify independently; order solid -> operator -> coupling. Retain the passing registry fixture and verify the standalone package outside Atlas. CFDrs: preserve #612's path-only validation dev edges, replay six-package stage, then cfd-2d -> cfd-3d -> cfd-validation -> cfd-optim/cfd-python subject to exact normal/build graph. Check real resistance iteration, conservation, restart and failed-step rollback, no allocations or runtime regression. Verify every archive (not merely no-verify packaging). Recompute order from manifests; Python wheel and native device gates remain separate.

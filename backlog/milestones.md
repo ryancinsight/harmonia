@@ -1,17 +1,17 @@
 # Harmonia milestone ladder
 
 [Release scope](../docs/adr/0005-release-scope-1-0.md) ·
-[Backlog](../backlog.md) · [Sprint checklist](release-checklist.md)
+[Backlog](../backlog.md) · [Sprint checklist](../docs/release-checklist.md)
 
 Package versions below belong to `harmonia-coupling`. Atlas coordination
 sprint numbers in the [handoff](../docs/atlas-v1-handoffs.md) apply to the
 stack. Milestone promotion requires checked evidence from the selected
 default-branch revision and applicable archives.
-Run the [common candidate checks](release-checklist.md#common-candidate-checks)
+Run the [common candidate checks](../docs/release-checklist.md#common-candidate-checks)
 alongside each milestone's targeted exit tests.
 
-<a id="M-baseline"></a> **M-baseline** (0.1.9) needs: 0.1.5 registry baseline
-- Exit: `cargo metadata --locked --format-version 1` resolves the provider cohort. Record archive checksum, source SHA and Git migration diff. Complete the baseline patch checklist before entering 0.2.x.
+<a id="M-baseline"></a> **M-baseline** (0.1.10) needs: 0.1.5 registry baseline
+- Exit: `cargo metadata --locked --format-version 1` resolves the provider cohort. Record archive checksum, source SHA and Git migration diff. Complete the baseline patch checklist, through its v0.1.10 qualification slot, before entering 0.2.x. That slot's exit has no runnable check yet.
 
 <a id="M-contract-proof"></a> **M-contract-proof** (0.2.0) needs: M-baseline
 - Exit: `cargo test --locked --all-features --test workspace_contract matrices::compatible_replication_transfer_solves_the_linear_system -- --exact` and `cargo test --locked --all-features --test theorems error_paths::partition_failures_are_transactional_and_typed_by_partition -- --exact` pass. Close the independent transfer and transaction/replay proof. Complete the contract patch checklist before entering 0.3.x.

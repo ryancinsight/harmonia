@@ -36,5 +36,5 @@ on return. Each consumer owns restoration beyond that boundary.
 
 An unresolved registry edge, divergent public provider types or failed
 consumer test blocks the affected downstream release. Track each result in
-the [sprint checklist](../../backlog/release-checklist.md) and
+the [sprint checklist](../release-checklist.md) and
 [Atlas handoff](../atlas-v1-handoffs.md).

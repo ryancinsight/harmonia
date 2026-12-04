@@ -4,6 +4,7 @@
 - Date: 2026-11-09
 - Decision class: [arch]
 - Revision: 2026-12-03 - Record the registry baseline, product gates and incremental release ladder.
+- Revision: 2026-12-04 - Plan M-baseline at 0.1.10, the qualification slot of the checklist, because Cargo.toml reads 0.1.9 unreleased (no release tag; the registry record in the backlog is 0.1.5) and a planned version the manifest has reached counts as Atlas ladder debt; evidence: `git log -G'^version = ' -- Cargo.toml` and `git tag -l`.
 
 ## Context
 
@@ -15,7 +16,7 @@ checks and archive receipt are tracked by the backlog.
 ## Decision
 
 Harmonia targets `1.0.0` through the [milestone ladder](../../backlog/milestones.md)
-and [individual sprint checklist](../../backlog/release-checklist.md). The
+and [individual sprint checklist](../release-checklist.md). The
 accepted contract proof remains at 0.2.0 and the product validation series
 starts at 0.3.0. Subsequent minor series qualify numerics, performance,
 supported API, distribution, repeated-window recovery and the release freeze.

@@ -9,15 +9,16 @@
 
 mod support;
 
-use std::alloc::System;
+use std::{alloc::System, borrow::Cow};
 
 use athena_core::ConvergencePolicy;
 use harmonia::{
-    FixedRelaxation, FullRelaxation, IdentityTransfer, PairComponents, PairWorkspace, Relaxation,
+    CouplingError, FixedRelaxation, FullRelaxation, IdentityTransfer, PairComponents,
+    PairWorkspace, PartitionedPair, Relaxation, Transfer, TransferError,
 };
 use mnemosyne::counting::{AllocationDelta, CountingAllocator, measure};
 
-use support::{Dimensions, LastObserver, LinearPartition, Scaffold, linear_pair, solve};
+use support::{Dimensions, LastObserver, LinearPartition, Scaffold, solve};
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator<System> = CountingAllocator::new(System);
@@ -50,9 +51,38 @@ fn workspace_allocates_only_working_states_and_interfaces() {
     assert_eq!(delta.bytes_allocated, entries * size_of::<f64>());
 }
 
+#[derive(Clone, Copy)]
+struct ScratchCopy;
+
+impl Transfer<f64> for ScratchCopy {
+    fn destination_dimension(&self, source_dimension: usize) -> usize {
+        source_dimension
+    }
+
+    fn transfer<'a>(
+        &self,
+        source: &'a [f64],
+        scratch: &'a mut [f64],
+    ) -> Result<Cow<'a, [f64]>, TransferError> {
+        if scratch.len() != source.len() {
+            return Err(TransferError::Dimension {
+                expected: source.len(),
+                actual: scratch.len(),
+            });
+        }
+        scratch.copy_from_slice(source);
+        Ok(Cow::Borrowed(scratch))
+    }
+}
+
 #[test]
 fn repeated_window_solves_allocate_nothing_after_workspace_construction() {
-    let mut pair = linear_pair::<f64, 2, 3>(
+    verify_reuse(IdentityTransfer);
+    verify_reuse(ScratchCopy);
+}
+
+fn verify_reuse<P: Transfer<f64> + Copy>(transfer: P) {
+    let mut pair = PartitionedPair::<_, f64, 2, 3>::for_model(PairComponents::new(
         LinearPartition {
             source: 1.0,
             gain: 0.1,
@@ -61,11 +91,39 @@ fn repeated_window_solves_allocate_nothing_after_workspace_construction() {
             source: -0.5,
             gain: -0.2,
         },
-    );
+        transfer,
+        transfer,
+        FullRelaxation,
+    ))
+    .expect("matching linear interfaces");
     let policy = ConvergencePolicy::new(1.0e-10, 1.0e-10, 32).expect("invariant: valid policy");
+    let reject = ConvergencePolicy::new(0.0, 0.0, 1).expect("valid rejection budget");
     let mut scaffold = Scaffold::new(0.0, 0.0);
+    scaffold.first_input[0] = -0.0;
+    let snapshot = |s: &Scaffold<f64>| {
+        [
+            s.first_state[0],
+            s.second_state[0],
+            s.first_input[0],
+            s.second_input[0],
+        ]
+        .map(f64::to_bits)
+    };
 
     let ((), delta) = measure(|| {
+        let before = snapshot(&scaffold);
+        let outcome = solve(
+            &mut pair,
+            0.25,
+            &reject,
+            &mut scaffold,
+            &mut LastObserver::default(),
+        );
+        assert!(matches!(
+            outcome,
+            Err(CouplingError::NotConverged { iterations: 1, .. })
+        ));
+        assert_eq!(snapshot(&scaffold), before);
         for _ in 0..16 {
             solve(
                 &mut pair,

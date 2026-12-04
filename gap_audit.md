@@ -16,7 +16,7 @@ A new external Cargo project resolved the consuming package without a pre-existi
 
 Reviewed Harmonia 0.1.4 at [3f3b0fd49273](https://github.com/ryancinsight/harmonia/tree/3f3b0fd49273ac4ab5c2a4ad679dd7f2818e8659). That revision disabled Cargo publication. See the [current registry baseline](backlog.md#release-baseline).
 
-The [sprint checklist](backlog/release-checklist.md) records the current contract and numerical acceptance criteria.
+The [sprint checklist](docs/release-checklist.md) records the current contract and numerical acceptance criteria.
 
 ## ATLAS-HARMONIA-FIXED-RANGE-011 — Fixed relaxation range — 2026-11-06 [patch]
 
@@ -169,3 +169,12 @@ Delivered item `ATLAS-HARMONIA-GATES-007`.
   `RUSTUP_TOOLCHAIN=1.95.0 cargo check --locked --all-features --all-targets`
   compiles harmonia and its first-party graph clean, so `rust-version = 1.95`
   is a true claim rather than an aspiration.
+
+<a id="harmonia-handoff-line-prose-closure"></a>
+## HANDOFF-ARCHIVE-LINE closes on prose
+
+Risk: HARMONIA-HANDOFF-ARCHIVE-LINE closes on a reading of
+`docs/atlas-v1-handoffs.md:154`; no committed check tells ticked, dropped or
+merged clauses apart, so a careless edit closes it. Evidence: the line holds
+three clauses at the basis and the repository has no checker for it.
+Re-open: the item is claimed. Owning item: that item.

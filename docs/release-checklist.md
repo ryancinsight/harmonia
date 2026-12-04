@@ -2,7 +2,7 @@
 
 The release unit is the Cargo package `harmonia-coupling`. Its Rust library
 is `harmonia`. The [active backlog](../backlog.md) tracks ownership and
-blockers. The [milestone ladder](milestones.md) defines promotion gates.
+blockers. The [milestone ladder](../backlog/milestones.md) defines promotion gates.
 
 ## How to use this checklist
 
@@ -27,11 +27,11 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 - [ ] Run `cargo check --locked --no-default-features` at Rust 1.95 and the release toolchain. Run the supported `no_std + alloc` target and native feature matrix before freeze. Record the actual compiler and targets.
 - [ ] Run `cargo doc --locked --no-deps --all-features` with warnings denied and `cargo run --locked --example coupled_decay`. Verify the package documentation and the Atlas board.
 - [ ] For release candidates, run blocking `cargo semver-checks` against the documented prior archive or exact Git baseline, then verify `cargo package --locked` and `cargo publish --dry-run --locked`. Build from independently extracted or installed artifacts and preserve exact revision receipts.
-- [ ] Run affected product oracles when a public contract, feature, provider source or artifact changes. Check the graph outside Atlas with `cargo metadata --locked`, `cargo tree -d` and inverse trees for shared types. Record Ares and CFDrs results independently. See the [Atlas handoffs](../docs/atlas-v1-handoffs.md).
+- [ ] Run affected product oracles when a public contract, feature, provider source or artifact changes. Check the graph outside Atlas with `cargo metadata --locked`, `cargo tree -d` and inverse trees for shared types. Record Ares and CFDrs results independently. See the [Atlas handoffs](atlas-v1-handoffs.md).
 
 ## v0.1.x — Release baseline and first registry handoff
 
-[M-baseline](milestones.md#M-baseline)
+[M-baseline](../backlog/milestones.md#M-baseline)
 
 - **v0.1.0 — Phase 0 scope.** Two-partition Jacobi, typed time, transfer and reusable workspace. Version or tag receipt remains unverified.
 - [x] **v0.1.1 — Historical source.** CHANGELOG records scale-safe defect and candidate norms.
@@ -39,21 +39,22 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 - [x] **v0.1.3 — Historical source.** CHANGELOG records workspace/model and transfer-result dimension validation.
 - [x] **v0.1.4 — Historical Git line.** CHANGELOG records fixed-relaxation finite-range and rounding repair.
 - [x] **v0.1.5 — Registry baseline.** Credit #113 and the registry index entry. Capture the archive checksum and VCS receipt under 0.1.6.
-- [ ] **v0.1.6 — Release receipt.** Download and hash 0.1.5, inspect its normalized manifest and VCS metadata, and check its exact API against the Git consumer pin. If the baseline qualifies unchanged, this sprint needs only an evidence record.
-  The [0.1.6 source candidate](https://github.com/ryancinsight/harmonia/pull/115) consolidates eight buffers into one allocation. The [0.1.5 archive receipt](../docs/atlas-v1-handoffs.md#harmonia-015-archive-receipt) records the matching checksum, VCS revision, and extracted builds. The Git consumer API comparison is pending.
+- [x] **v0.1.6 — Release receipt.** Download and hash 0.1.5, inspect its normalized manifest and VCS metadata, and check its exact API against the Git consumer pin. If the baseline qualifies unchanged, this sprint needs only an evidence record.
+  The [0.1.6 source candidate](https://github.com/ryancinsight/harmonia/pull/115) consolidates eight buffers into one allocation. The [0.1.5 archive receipt](atlas-v1-handoffs.md#harmonia-015-archive-receipt) records the matching checksum, VCS revision, and extracted builds. The [Git consumer comparison](atlas-v1-handoffs.md#harmonia-015-against-the-git-consumer-pin) records the archive-to-source binding, the unchanged public API and the provider source delta.
 - [ ] **v0.1.7 — Provider identity.** Capture lock and feature trees for Ares and CFDrs. Test that their `ConvergencePolicy` and observers share Harmonia’s Athena Core source where used. Capture the Horae Time and Eunomia identities too.
-  Ares [#117](https://github.com/ryancinsight/ares/pull/117) adopted the registry cohort and passed the structural-window test. CFDrs [#614](https://github.com/ryancinsight/CFDrs/pull/614) adopted the registry pair with `std` and verified its workspace archives. The [handoff](../docs/atlas-v1-handoffs.md#consumer-registry-evidence) records both migration receipts. This candidate also qualifies the shared norm reduction.
+  Ares [#117](https://github.com/ryancinsight/ares/pull/117) adopted the registry cohort and passed the structural-window test. CFDrs [#614](https://github.com/ryancinsight/CFDrs/pull/614) adopted the registry pair with `std` and verified its workspace archives. The [handoff](atlas-v1-handoffs.md#consumer-registry-evidence) records both migration receipts. This candidate also qualifies the shared norm reduction.
 - [ ] **v0.1.8 — Performance baseline.** On 0.1.5 measure setup bytes, borrowed and scratch-backed steady-state solves, and rejected/retried windows. Compare construction against the eight-allocation 0.1.5 fixture and verify zero Harmonia allocations during reuse.
-  The 0.1.8 candidate prepares shared window timing once. Check distinct and equal ratios, endpoint rounding, partition error order, and allocation-free replay.
+  The 0.1.8 candidate prepares shared window timing once. The [workspace baseline](atlas-v1-handoffs.md#coupling-workspace-baseline) records allocation and latency comparisons through the 0.1.9 source. The release-mode test `repeated_window_solves_allocate_nothing_after_workspace_construction` covers source and scratch borrows, including reject/retry.
 - [ ] **v0.1.9 — Board and gate hygiene.** Resolve ALLOWATTR-008, run Atlas board lint and lock/feature checks, and update the handoff with the archive receipt or its blocker.
   The candidate [resolves the fixture lint item](../gap_audit.md#atlas-harmonia-allowattr-008), stages small fixed-relaxation updates on the stack, and consolidates Aitken history into one allocation. The live publish dry run remains blocked by crates.io DNS in the verification environment.
+- [ ] **v0.1.10 — Baseline qualification.** A further sprint under the rule above: the manifest reads 0.1.9 while v0.1.7 through v0.1.9 are open. Named exit: those three slots checked at one default-branch revision, with a receipt of version slot, package version, source SHA, toolchain and resolved graph. No runnable check for this exit exists yet; [HARMONIA-LADDER-BASELINE-STANDING](../backlog.md#harmonia-ladder-baseline-standing) files it. At that revision also run the release-candidate checks of the [common list](#common-candidate-checks). Publication needs release authority and is outside this slot.
 
 ## v0.2.x — Two-partition contract proof
 
-[M-contract-proof](milestones.md#M-contract-proof)
+[M-contract-proof](../backlog/milestones.md#M-contract-proof)
 
 - [ ] **v0.2.0 — Contract qualification.** Close the analytical mismatched-dimension transfer and rejected-window replay oracles. Run locked tests and doctests.
-  The candidate adds a three-to-two contiguous source transfer and a caller-restored retry test with bitwise output and residual-trace comparisons. Record default-branch CI after the baseline candidate lands.
+  The candidate adds a three-to-two contiguous source transfer and a caller-restored retry test. Run `cargo test --locked --all-features --test workspace_contract matrices::contiguous_three_to_two_transfer_solves_the_analytical_system -- --exact` and `cargo test --locked --all-features --test theorems caller_restored_rejected_window_replays_the_fresh_trace -- --exact`. Record default-branch evidence after M-baseline closes.
 - [ ] **v0.2.1 — Transfer weights.** Test exact constant-field reproduction and a separately verified weighted-sum balance with a conservative fixture map. Keep replication and arbitrary index maps out of the conservation claim.
 - [ ] **v0.2.2 — Transfer boundaries.** Probe invalid indices, wrong result lengths in both directions, empty and mismatched interfaces, and borrowed/scratch path equivalence. Check typed rejection and unchanged inputs.
 - [ ] **v0.2.3 — Window failure matrix.** Map current error tests to public variants. Fill gaps for both partitions, transfer, relaxation, invalid time/workspace, nonfinite norms and iteration exhaustion. Check all four caller slices bitwise.
@@ -66,7 +67,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 
 ## v0.3.x — Product evidence and registry adoption
 
-[M-consumer-validation](milestones.md#M-consumer-validation)
+[M-consumer-validation](../backlog/milestones.md#M-consumer-validation)
 
 - [ ] **v0.3.0 — Ares registry adoption.** Port the merged #116 window to the selected archive and verify traction, displacement, residual, four-slice rejection and work versus twice strain energy.
 - [ ] **v0.3.1 — Ares repeatability.** Compare consecutive accepted windows and reject/retry to a reference started from the same checkpoint. Keep the test in Ares.
@@ -81,7 +82,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 
 ## v0.4.x — Numerical behavior and provider qualification
 
-[M-numerics](milestones.md#M-numerics)
+[M-numerics](../backlog/milestones.md#M-numerics)
 
 - [ ] **v0.4.0 — Provider gate.** Record the selected Eunomia, Aequitas, Athena and Horae cohorts and run Harmonia’s F01, F02, F07 and F13 acceptance cases.
 - [ ] **v0.4.1 — Scalar semantics.** Run f32/f64 and the existing wrapper-scalar path at Rust 1.95. Check conversion and subnormal behavior where the solver uses it.
@@ -96,7 +97,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 
 ## v0.5.x — Allocation, locality and static dispatch
 
-[M-performance](milestones.md#M-performance)
+[M-performance](../backlog/milestones.md#M-performance)
 
 - [ ] **v0.5.0 — Performance gate.** Compare exact release-mode builds against 0.1.5 on a fixed host. Record setup bytes and per-window latency for small and large interfaces.
 - [ ] **v0.5.1 — Workspace scale.** Measure setup bytes and allocation count on asymmetric dimensions against the eight-buffer model and its declared per-scalar storage.
@@ -111,7 +112,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 
 ## v0.6.x — Supported API and migration
 
-[M-api](milestones.md#M-api)
+[M-api](../backlog/milestones.md#M-api)
 
 - [ ] **v0.6.0 — API inventory.** Review exported modules, trait implementor obligations, feature flags, typed re-exports and public provider dependencies. Label compatibility commitments.
 - [ ] **v0.6.1 — Partition implementors.** Show stateless and stateful implementations, checkpoint ownership, fixed dimension requirements and the rejected-window contract.
@@ -126,7 +127,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 
 ## v0.7.x — Supported platforms and distribution
 
-[M-distribution](milestones.md#M-distribution)
+[M-distribution](../backlog/milestones.md#M-distribution)
 
 - [ ] **v0.7.0 — Release rehearsal.** Build from a clean revision, verify `cargo package --locked` and `cargo publish --dry-run --locked`, and retain the extracted archive manifest.
 - [ ] **v0.7.1 — Feature matrix.** Build an external consumer with default features and one with `default-features = false`; record activated features using `cargo tree -e features`.
@@ -141,7 +142,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 
 ## v0.8.x — Repeated-window and recovery qualification
 
-[M-reliability](milestones.md#M-reliability)
+[M-reliability](../backlog/milestones.md#M-reliability)
 
 - [ ] **v0.8.0 — Soak protocol.** Freeze deterministic long-run fixtures, reference invariants, failure injection points and release-mode resource budgets.
 - [ ] **v0.8.1 — State repeatability.** Compare replay under mixed one-step and multistep partitions to uninterrupted acceptance with identical inputs.
@@ -156,7 +157,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 
 ## v0.9.x — Freeze and pre-release qualification
 
-[M-freeze](milestones.md#M-freeze)
+[M-freeze](../backlog/milestones.md#M-freeze)
 
 - [ ] **v0.9.0 — Freeze entry.** Choose the final pre-1.0 baselines, exact revisions and provider graph. Review the documented support matrix and deviation list.
 - [ ] **v0.9.1 — Release notes.** Draft migration from 0.1.x and the last pre-1.0 line. Include package/library naming, provider source identity and rollback/replay semantics.
@@ -171,7 +172,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 
 ## v1.0 — stable release and patch policy
 
-[M-1.0](milestones.md#M-1.0)
+[M-1.0](../backlog/milestones.md#M-1.0)
 
 - [ ] **v1.0.0-beta.1 — Freeze.** Freeze API, features, dependency identities, MSRV, platform claims and by-package installation contract against the documented pre-1.0 baseline. Record all approved migration changes.
 - [ ] **v1.0.0-rc.1 — Exact candidate.** Run the mandatory jobs and both consumer tests against the exact RC archive on the supported matrix. Any code, manifest, lock or package-content change requires a fresh numbered RC and affected checks.
