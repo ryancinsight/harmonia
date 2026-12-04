@@ -46,7 +46,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 - [ ] **v0.1.8 — Performance baseline.** On 0.1.5 measure setup bytes, borrowed and scratch-backed steady-state solves, and rejected/retried windows. Compare construction against the eight-allocation 0.1.5 fixture and verify zero Harmonia allocations during reuse.
   The 0.1.8 candidate prepares shared window timing once. Check distinct and equal ratios, endpoint rounding, partition error order, and allocation-free replay.
 - [ ] **v0.1.9 — Board and gate hygiene.** Resolve ALLOWATTR-008, run Atlas board lint and lock/feature checks, and update the handoff with the archive receipt or its blocker.
-  This candidate consolidates Aitken history into one allocation and keeps the post-rejection capacity reuse check. The full Atlas board and release gates remain open.
+  The candidate [resolves the fixture lint item](../gap_audit.md#atlas-harmonia-allowattr-008), stages small fixed-relaxation updates on the stack, and consolidates Aitken history into one allocation. The live publish dry run remains blocked by crates.io DNS in the verification environment.
 
 ## v0.2.x — Two-partition contract proof
 

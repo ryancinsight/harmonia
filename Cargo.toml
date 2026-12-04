@@ -47,6 +47,7 @@ pedantic = { level = "deny", priority = -1 }
 # layer, so the print/`dbg!` family is denied too; `examples/` carry a per-file
 # `#![expect(...)]` because a runnable example's stdout is its deliverable.
 unwrap_used = "deny"
+allow_attributes = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 dbg_macro = "deny"

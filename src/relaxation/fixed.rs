@@ -2,9 +2,14 @@ use core::cell::Cell;
 
 use eunomia::{NumericElement, RealField};
 
+use crate::rounding::{sum_error, two_sum};
+
 use super::{
-    InvalidRelaxation, Relaxation, RelaxationError, exact_round, slice::update_pair_slices,
+    InvalidRelaxation, Relaxation, RelaxationError, exact_round,
+    slice::{update_pair_slices, update_pair_staged},
 };
+
+const STAGED_ENTRIES: usize = 16;
 
 /// Validated fixed under-relaxation policy.
 ///
@@ -72,7 +77,7 @@ where
             );
         }
         let format = Cell::new(None);
-        update_pair_slices(
+        update_pair_staged::<STAGED_ENTRIES, _, _>(
             first_current,
             first_candidate,
             second_current,
@@ -96,7 +101,7 @@ fn fixed_step<T: RealField>(
             let update = overflow_safe_step(current, candidate, weight);
             return exact_near_underflow(current, candidate, weight, update, format);
         }
-        let (_, difference_error) = two_sum(candidate, -current);
+        let difference_error = sum_error(candidate, -current, difference);
         let update = weight.scalar_fmadd(difference, current);
         if difference_error != <T as NumericElement>::ZERO {
             let corrected = weight.scalar_fmadd(difference_error, update);
@@ -169,15 +174,6 @@ fn overflow_safe_step<T: RealField>(current: T, candidate: T, weight: T) -> T {
         end_product_error,
         sum,
     ])
-}
-
-/// Error-free sum decomposition when the sum remains finite.
-#[inline]
-pub(super) fn two_sum<T: RealField>(left: T, right: T) -> (T, T) {
-    let sum = left + right;
-    let virtual_right = sum - left;
-    let error = (left - (sum - virtual_right)) + (right - virtual_right);
-    (sum, error)
 }
 
 /// Sum the short non-overflowing expansion from least to most significant,

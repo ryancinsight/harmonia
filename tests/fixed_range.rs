@@ -5,6 +5,25 @@ use core::fmt::Debug;
 use eunomia::{F32, F64, NumericElement, RealField};
 use harmonia::{FixedRelaxation, FullRelaxation, Relaxation, RelaxationError};
 
+#[test]
+fn staging_boundary_preserves_rounding_and_late_rejection() {
+    let mut fixed = FixedRelaxation::new(0.5_f64).expect("half weight is valid");
+    for len in [15, 16] {
+        let mut first = vec![-f64::MAX; len];
+        let first_candidate = vec![f64::MAX; len];
+        let mut second = [-0.0_f64];
+        let error = fixed.update_pair(&mut first, &first_candidate, &mut second, &[f64::NAN]);
+        assert_eq!(error, Err(RelaxationError::NonFinite { index: len }));
+        assert!(first.iter().all(|x| x.to_bits() == (-f64::MAX).to_bits()));
+        assert_eq!(second[0].to_bits(), (-0.0_f64).to_bits());
+        fixed
+            .update_pair(&mut first, &first_candidate, &mut second, &[3.0])
+            .expect("the same workspace can accept finite inputs");
+        assert!(first.iter().all(|x| x.to_bits() == 0.0_f64.to_bits()));
+        assert_eq!(second[0].to_bits(), 1.5_f64.to_bits());
+    }
+}
+
 fn unit_weight_matches_full<T: RealField + Debug + PartialEq>(maximum: T) {
     let one = <T as NumericElement>::ONE;
     let mut fixed_first = [maximum];
