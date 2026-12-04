@@ -16,7 +16,7 @@ checks and archive receipt are tracked by the backlog.
 ## Decision
 
 Harmonia targets `1.0.0` through the [milestone ladder](../../backlog/milestones.md)
-and [individual sprint checklist](../../backlog/release-checklist.md). The
+and [individual sprint checklist](../release-checklist.md). The
 accepted contract proof remains at 0.2.0 and the product validation series
 starts at 0.3.0. Subsequent minor series qualify numerics, performance,
 supported API, distribution, repeated-window recovery and the release freeze.
