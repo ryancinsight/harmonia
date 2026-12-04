@@ -196,29 +196,30 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 
 - basis: 81157c0056dfc499608a1b079e4b5f64652b8581; priority: verification; milestone: M-baseline
 - scope: `backlog/milestones.md`, `docs/adr/0005-release-scope-1-0.md`; needs: HARMONIA-LADDER-BASELINE-STANDING
-- Outcome and acceptance: a judged PR of its own holds the roadmap's ladder verdict. Every capability area
-  and open feature item maps to an exit check, a non-goal or a capability ADR 0005 records as delivered; every
-  command the Exit lines name (18 in 10 blocks at the basis, 15 distinct) runs with its rc shown; each check
-  fails without its feature; each milestone has a runnable exit failing at that commit, else its block is
-  rewritten, or for the first block closed, under an ADR 0005 revision note. At the basis CI run 47305754718
-  passed the seven named tests (dev profile), clippy, the no-default-features check, doc and the example; the
-  `--release` forms, semver-checks, package and publish did not run there; no verdict exists. Rejects an exit
-  read, not run; a prose clause counted as the failing exit with nothing rewritten; `#[ignore]` or a false
-  assertion as the failure; a block deleted, weakened or moved without the note.
+- Outcome and acceptance: a judged PR of its own holds the roadmap's ladder verdict at one fetched default
+  commit. Every capability area and open feature item maps to an exit check, a non-goal or a capability ADR 0005
+  records as delivered; every command the Exit lines name (18 in 10 blocks at the basis, 15 distinct) runs with
+  its rc shown; each check fails without its feature; each milestone has a runnable exit failing at that commit,
+  else its block is rewritten, or for the first block closed, under an ADR 0005 revision note. At the basis CI
+  run 47305754718 passed the seven named tests (dev profile), clippy, the no-default-features check, doc and the
+  example; `cargo metadata`, the `--release` forms, semver-checks, package and publish did not run; no verdict
+  exists. Rejects an exit read, not run; a prose clause counted as the failing exit with nothing rewritten;
+  `#[ignore]` or a false assertion as the failure; a block deleted or weakened without the note.
 - Next step: run the M-contract-proof exits overlay-free, `--release` where the Exit line says so.
 
 <a id="harmonia-baseline-standing-owners"></a>
 ### HARMONIA-BASELINE-STANDING-OWNERS — Put each baseline check where it can run — todo
 
 - basis: 81157c0056dfc499608a1b079e4b5f64652b8581; priority: verification; milestone: M-baseline
-- scope: `backlog.md`; needs: none
-- Outcome and acceptance: HARMONIA-LADDER-BASELINE-STANDING gets a `needs:` line naming the id in meta
+- scope: `backlog.md`, the Ares and CFDrs boards; needs: none
+- Outcome and acceptance: the `needs:` line of HARMONIA-LADDER-BASELINE-STANDING gains the id in meta
   `backlog/atlas-conformance-installed-state.md`, and its v0.1.7 slot is restated. The Ares, CFDrs and harmonia
   locks each resolve one athena-core 0.4.0 from crates.io at the basis, so no honest test fails there. The
   deliverable is a capture of each lock at a named revision and, in Ares and in CFDrs, a test over the
-  consumer's own `Cargo.lock` that passes on it and fails under a planted second athena-core version, the
-  mutant named in the test; each consumer board holds or cites an item for it. Rejects a test asserting a
-  false property; a lock-excerpt test; a mutant unnamed or never run; the installed-state edge in prose only.
+  consumer's own `Cargo.lock` that passes on it and fails under a planted second athena-core version, the mutant
+  named in the test; each consumer board holds or cites an item for it. Rejects a test asserting a false
+  property; a lock-excerpt test; a mutant unnamed or never run; the installed-state edge in prose only; the edge
+  added with the installed-state sentence of HARMONIA-LADDER-BASELINE-STANDING deleted.
 - Next step: restate the v0.1.7 slot, then hand the two consumer tests to their boards.
 
 <a id="harmonia-reached-versions-rewrite"></a>
@@ -250,26 +251,29 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 
 - basis: 81157c0056dfc499608a1b079e4b5f64652b8581; priority: verification; milestone: M-baseline
 - scope: `backlog.md`; needs: none
-- Outcome and acceptance: HARMONIA-PROVIDER-NUMERICS is `correctness`, carries milestone M-numerics and
-  depends on later fixtures, while the roadmap closes no milestone with an open correctness item, so M-baseline
-  cannot close before M-contract-proof. Closes when that item is delivered, or re-classed with a reproducing
-  test of a named defect (`correctness` names one; none is named at the basis) and, if it stays non-feature,
-  milestone M-baseline. Rejects a re-class or milestone edit without that test; the item deleted; M-baseline
-  closed with the item open.
-- Next step: name the defect the item stands for, or show none and re-class it.
+- Outcome and acceptance: HARMONIA-PROVIDER-NUMERICS is `correctness`, carries milestone M-numerics and depends
+  on contract and product fixtures of later milestones, while the roadmap closes no milestone with an open
+  correctness item, so M-baseline cannot close while it stays so. Closes on either (a) a named defect in a
+  subject that item's outcome lists, with a test failing at a fetched default commit, the item keeping
+  `correctness` and taking milestone M-baseline; or (b) a recorded finding that none exists, naming for each
+  listed subject a passing test run at a fetched default commit and the defect reports searched, the item
+  re-classed `verification` with milestone M-baseline. Rejects a re-class or milestone edit with neither; a
+  defect or test unrelated to the provider cohort's subjects; the item deleted; M-baseline closed with it open.
+- Next step: per listed subject, name a defect or record its passing test, then re-class the item.
 
 <a id="harmonia-board-index-check"></a>
 ### HARMONIA-BOARD-INDEX-CHECK — Make the Atlas board-index check pass on this board — todo
 
 - basis: 81157c0056dfc499608a1b079e4b5f64652b8581; priority: verification; milestone: M-baseline
-- scope: `backlog/release-checklist.md`, `backlog.md`, `backlog/milestones.md`, `README.md`; needs: none
-- Outcome and acceptance: `atlas-board-index.py check` (Atlas script, by revision) exits 1 on this board:
-  "release-checklist.md: heading carries no item id: '## How to use this checklist'", because the tool reads
-  every `backlog/*.md` as an item file. Closes when it exits 0 at the head with the checklist moved out of
-  `backlog/`, its text unchanged (the move is a pure rename) and every link to it updated
-  (`git grep -n "backlog/release-checklist"` empty). Rejects a deleted or retitled heading; a fake item id on
-  the checklist; an edit of the Atlas script from this repository; a link left dangling.
-- Next step: move the checklist and rewrite its inbound links.
+- scope: `backlog/release-checklist.md`, `docs/release-checklist.md`, `backlog.md`, `backlog/milestones.md`, `docs/adr/0005-release-scope-1-0.md`, `docs/adr/0006-registry-graduation.md`, `docs/atlas-v1-handoffs.md`, `gap_audit.md`; needs: none
+- Outcome and acceptance: `atlas-board-index.py check` exits 1 on this board, "heading carries no item id" for
+  `backlog/release-checklist.md`, which the tool reads as an item file (it exempts only
+  `backlog/milestones.md`). Closes when the checklist moves to `docs/release-checklist.md`, and at the head the
+  check exits 0, a resolver over every tracked `.md` (relative path and `#fragment`) exits 0, and the moved file
+  equals the base file but for link targets. Rejects a move with links unchanged (19 dangling at the basis); a
+  substring grep as the link check; a fake item id or deleted heading; an Atlas script edit. Folding the
+  checklist into item blocks is a separate decision, not made here.
+- Next step: move the checklist, rewrite its links and every link and scope path that names it.
 
 The [gap audit](gap_audit.md) preserves delivered numerical, workspace, CI
 and ADR-index work.
