@@ -6,9 +6,9 @@ All notable changes to Harmonia are documented in this file.
 
 ### Changed
 
-- Reuse the typed window endpoint and each distinct subcycle step across
-  fixed-point evaluations. Single-step partitions also reuse the rounded
-  duration to the endpoint.
+- Reuse each partition's validated child and final step durations across
+  fixed-point evaluations within one coupling window. Both partitions use the
+  same window endpoint and pass the start into replay.
 
 ## 0.1.7
 

@@ -109,10 +109,9 @@ and the last one is the typed duration from the running cursor to the window
 endpoint. The final advance therefore lands on the endpoint exactly, whatever the
 rounding did in between.
 
-The solver prepares the endpoint and child steps once per window. Equal
-subcycle ratios share timing, and a single-step partition reuses the duration
-to the rounded endpoint. Preparation errors are reported at the affected
-partition's advance stage.
+The solver computes the shared endpoint once per window. Each partition's
+first evaluation validates the child and final steps for replay. Preparation
+errors are reported at the affected partition's advance stage.
 
 Each call receives a `Substep<T>` carrying the start instant, the positive step
 size, the zero-based index, and the total count — enough for a partition to know

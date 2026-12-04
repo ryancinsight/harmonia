@@ -11,7 +11,7 @@ use crate::{PairModel, Partition, Relaxation, Transfer};
 use super::{
     CouplingError, CouplingReport, PairConstructionError, PairWorkspace,
     metrics::pair_metrics,
-    timing::{TimingError, WindowTiming},
+    window::WindowSchedule,
     workspace::{PartitionBuffers, validate_dimension, validate_transfer},
 };
 
@@ -126,20 +126,14 @@ where
         self.model.relaxation_mut().begin_window();
         let first_checkpoint = self.model.first().checkpoint();
         let second_checkpoint = self.model.second().checkpoint();
-        let endpoint = start.advance(window);
-        let first_timing = WindowTiming::prepare::<FIRST_SUBSTEPS>(start, window, endpoint);
-        let second_timing = if FIRST_SUBSTEPS == SECOND_SUBSTEPS {
-            first_timing
-        } else {
-            WindowTiming::prepare::<SECOND_SUBSTEPS>(start, window, endpoint)
-        };
+        let mut schedules = None;
 
         for iteration in 1..=policy.max_iterations() {
             Self::advance_and_export(
                 &mut self.model,
                 &mut buffers,
-                start,
-                [first_timing, second_timing],
+                &mut schedules,
+                (start, window),
                 [first_state, second_state],
                 &first_checkpoint,
                 &second_checkpoint,
@@ -241,8 +235,11 @@ where
     fn advance_and_export(
         model: &mut M,
         [first, second]: &mut [PartitionBuffers<'_, T>; 2],
-        start: Instant<T>,
-        [first_timing, second_timing]: [Result<WindowTiming<T>, TimingError>; 2],
+        schedules: &mut Option<(
+            WindowSchedule<T, FIRST_SUBSTEPS>,
+            WindowSchedule<T, SECOND_SUBSTEPS>,
+        )>,
+        (start, window): (Instant<T>, StepSize<T>),
         [first_initial, second_initial]: [&[T]; 2],
         first_checkpoint: &<M::First as Partition<T>>::Checkpoint,
         second_checkpoint: &<M::Second as Partition<T>>::Checkpoint,
@@ -254,24 +251,35 @@ where
         model.second_mut().restore(second_checkpoint);
         first.work.copy_from_slice(first_initial);
         second.work.copy_from_slice(second_initial);
-        // Report a timing error only when its partition would run. The
-        // first partition can fail before the second timing is consulted.
-        let first_partition = model.first_mut();
-        first_timing?.advance::<_, _, _, FIRST_SUBSTEPS>(
-            first_partition,
-            start,
-            first.work,
-            first.guess,
-            CouplingError::First,
-        )?;
-        let second_partition = model.second_mut();
-        second_timing?.advance::<_, _, _, SECOND_SUBSTEPS>(
-            second_partition,
-            start,
-            second.work,
-            second.guess,
-            CouplingError::Second,
-        )?;
+        if let Some((first_schedule, second_schedule)) = schedules {
+            first_schedule
+                .replay(model.first_mut(), start, first.work, first.guess)
+                .map_err(|error| error.into_coupling(CouplingError::First))?;
+            second_schedule
+                .replay(model.second_mut(), start, second.work, second.guess)
+                .map_err(|error| error.into_coupling(CouplingError::Second))?;
+        } else {
+            let endpoint = start.advance(window);
+            let first_schedule = WindowSchedule::prepare(
+                model.first_mut(),
+                start,
+                window,
+                endpoint,
+                first.work,
+                first.guess,
+            )
+            .map_err(|error| error.into_coupling(CouplingError::First))?;
+            let second_schedule = WindowSchedule::prepare(
+                model.second_mut(),
+                start,
+                window,
+                endpoint,
+                second.work,
+                second.guess,
+            )
+            .map_err(|error| error.into_coupling(CouplingError::Second))?;
+            *schedules = Some((first_schedule, second_schedule));
+        }
         model
             .first()
             .export(first.work, first.output)
