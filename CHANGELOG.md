@@ -2,6 +2,13 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.1.8
+
+### Changed
+
+- Reuse each partition's validated child and final step durations across
+  fixed-point evaluations within one coupling window.
+
 ## 0.1.7
 
 ### Changed

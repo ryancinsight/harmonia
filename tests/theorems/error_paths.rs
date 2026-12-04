@@ -252,6 +252,19 @@ fn child_step_underflow_is_transactional() {
 }
 
 #[test]
+fn first_partition_failure_precedes_second_child_step_underflow() {
+    let mut pair = faulty_pair::<1, 2>(
+        Faulty {
+            advance_failure: Some(0),
+            export_failure: false,
+        },
+        Faulty::HEALTHY,
+    );
+    let error = Caller::nominal().rejection(&mut pair, instant(), window(f64::from_bits(1)), 2);
+    assert_eq!(error, CouplingError::First(Fault::Advance { substep: 0 }));
+}
+
+#[test]
 fn transfer_failures_are_transactional_in_both_directions() {
     let expected = CouplingError::Transfer(TransferError::SourceIndex {
         index: 5,
