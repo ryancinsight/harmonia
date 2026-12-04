@@ -169,3 +169,12 @@ Delivered item `ATLAS-HARMONIA-GATES-007`.
   `RUSTUP_TOOLCHAIN=1.95.0 cargo check --locked --all-features --all-targets`
   compiles harmonia and its first-party graph clean, so `rust-version = 1.95`
   is a true claim rather than an aspiration.
+
+<a id="harmonia-handoff-line-prose-closure"></a>
+## HANDOFF-ARCHIVE-LINE closes on prose
+
+Risk: HARMONIA-HANDOFF-ARCHIVE-LINE closes on a reading of
+`docs/atlas-v1-handoffs.md:154`; no committed check tells ticked, dropped or
+merged clauses apart, so a careless edit closes it. Evidence: the line holds
+three clauses at the basis and the repository has no checker for it.
+Re-open: the item is claimed. Owning item: that item.
