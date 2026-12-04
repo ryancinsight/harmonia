@@ -67,8 +67,51 @@ Pre-migration evidence: [CFDrs #612](https://github.com/ryancinsight/CFDrs/pull/
 - From the extracted archive on arm64 macOS, Rust 1.95 passed
   `cargo check --locked --offline --no-default-features`. Rust 1.97.0
   passed `cargo test --locked --offline --all-features` with 94 tests
-  and doctests. The prior Git consumer API comparison and independent
-  consumer acceptance remain separate checklist items.
+  and doctests. Independent consumer acceptance remains a separate checklist
+  item; the [Git consumer comparison](#harmonia-015-against-the-git-consumer-pin)
+  follows.
+
+### Harmonia 0.1.5 against the Git consumer pin
+
+Before their registry migration both consumers pinned Harmonia Git revision
+`0e2f7f05` (package version 0.1.4).
+The comparison target is the 0.1.5 archive, whose source revision is `d79f9392`.
+
+- **Archive equals source.** The crates.io archive hashes to the checksum above.
+  Every tracked file of `d79f9392` appears in it. Apart from the normalized
+  `Cargo.toml` and `.cargo_vcs_info.json`, all 81 files are byte-identical to the
+  `d79f9392` blobs, including `Cargo.lock`, and `Cargo.toml.orig` equals the
+  tracked manifest. Checked on x86_64 Windows from the archive that Cargo
+  fetched, with `cmp` against `git show d79f9392:<path>`.
+- **Public API unchanged.** `cargo semver-checks` 0.51.0 on Rust 1.97.0 compared
+  `--baseline-rev 0e2f7f05` with `d79f9392`, started outside the stack overlay with
+  `--manifest-path` and the shared target directory. Default features and
+  `--only-explicit-features` (no `std`) each ran 202 checks: 202 pass, 58 skip,
+  no semver update required. The source diff removes only `pub(super)` workspace
+  fields, which are not public. Renaming `GridGeometry::value_count` in the
+  same setup fails `inherent_method_missing`, so the check detects a removed
+  public method.
+- **Provider source delta.** The manifest drops the Git `source` of
+  `athena-core` and of the Mnemosyne development dependency; version
+  requirements stay `0.4.0` and `0.10.2`. The `athena-core 0.4.0` registry
+  source is byte-identical to Athena Git `32bea816` (`src/`), the revision in
+  Harmonia's 0.1.4 lock and the `athena-core-v0.4.0` tag; the archive records
+  the same SHA. Athena Git `2be05424`, selected by the consumer locks, differs
+  from `32bea816` only in the `athena-core` manifest version line. Athena Git
+  `475a8afc` changes solver files and one `Termination::NonFinite` doc comment;
+  neither defines `ConvergencePolicy`, `IterationState` or `IterationObserver`,
+  the Athena types Harmonia uses. All three revisions are ancestors of Athena
+  `origin/main`. The 0.1.5 manifest lists Mnemosyne only under
+  `dev-dependencies`, and `cargo tree -e normal --locked` on the 0.1.9 default
+  shows no Mnemosyne, Melinoe or Themis package, so their lock entries moving
+  from Git to the registry do not reach the published normal graph.
+
+Limits. The comparison covers API shape and provider source, not behavior:
+0.1.5 also refactors the pair window (caller state reused as the snapshot,
+validated transfer results passed straight through), which the test suite and
+the product acceptance items cover. The comparison does not exercise Ares or
+CFDrs. Both consumers already migrated to registry sources before this record;
+the comparison confirms rather than gates that move.
 
 ### Manifest migration
 

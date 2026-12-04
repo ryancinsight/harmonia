@@ -47,19 +47,6 @@ failed-step rollback and restart evidence.
   exact-candidate CI pass. Record the artifact, provider graph and Atlas pin.
 - Depends on: every milestone in the [ladder](backlog/milestones.md).
 
-<a id="harmonia-registry-receipt"></a>
-### HARMONIA-REGISTRY-RECEIPT — Verify the published baseline — todo
-
-- priority: verification
-- milestone: M-baseline
-- basis: [registry handoff](docs/adr/0006-registry-graduation.md)
-- Outcome and acceptance: bind the 0.1.5 archive and normalized manifest
-  to the index checksum and VCS revision. Compare the package with the
-  [consumer Git baseline](https://github.com/ryancinsight/harmonia/tree/0e2f7f05c359d2fd1404a53a0718e97717b20dee) and identify any
-  public API or provider source change before migrating consumer locks.
-- Depends on: index visibility, which is recorded above. Reuse 0.1.5 for
-  evidence-only work if it qualifies.
-
 The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia-allowattr-008).
 
 <a id="atlas-harmonia-transfer-004"></a>
