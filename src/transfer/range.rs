@@ -5,9 +5,9 @@ use super::{Transfer, TransferError, validate_scratch};
 /// Const-generic transfer of a contiguous region of the source interface.
 ///
 /// Returns a borrow of `LENGTH` entries starting at `START`, without
-/// cloning elements or writing to scratch. The caller still supplies exactly
-/// `LENGTH` scratch entries under the common [`Transfer`] contract. A
-/// zero-length selection can start anywhere through the end of the source.
+/// cloning elements or writing to scratch. A caller may supply an empty
+/// scratch slice or one with exactly `LENGTH` entries. A zero-length
+/// selection can start anywhere through the end of the source.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RangeTransfer<const START: usize, const LENGTH: usize>;
 
@@ -21,12 +21,19 @@ where
     }
 
     #[inline]
+    fn requires_scratch(&self) -> bool {
+        false
+    }
+
+    #[inline]
     fn transfer<'a>(
         &self,
         source: &'a [T],
         scratch: &'a mut [T],
     ) -> Result<Cow<'a, [T]>, TransferError> {
-        validate_scratch(LENGTH, scratch.len())?;
+        if !scratch.is_empty() {
+            validate_scratch(LENGTH, scratch.len())?;
+        }
         source
             .get(START..)
             .and_then(|suffix| suffix.get(..LENGTH))

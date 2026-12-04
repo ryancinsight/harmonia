@@ -56,6 +56,7 @@ blockers. The [milestone ladder](../backlog/milestones.md) defines promotion gat
 
 - [ ] **v0.2.0 — Contract qualification.** Close the analytical mismatched-dimension transfer and rejected-window replay oracles. Run locked tests and doctests.
   The candidate adds a three-to-two contiguous source transfer and a caller-restored retry test. Run `cargo test --locked --all-features --test workspace_contract matrices::contiguous_three_to_two_transfer_solves_the_analytical_system -- --exact` and `cargo test --locked --all-features --test theorems caller_restored_rejected_window_replays_the_fresh_trace -- --exact`. Record default-branch evidence after M-baseline closes.
+  Run `cargo test --locked --release --all-features --test allocation range_workspace_omits_unused_transfer_scratch -- --exact` to verify the allocation size for borrow-only policies.
 - [ ] **v0.2.1 — Transfer weights.** Test exact constant-field reproduction and a separately verified weighted-sum balance with a conservative fixture map. Keep replication and arbitrary index maps out of the conservation claim.
 - [ ] **v0.2.2 — Transfer boundaries.** Probe invalid indices, wrong result lengths in both directions, empty and mismatched interfaces, and borrowed/scratch path equivalence. Check typed rejection and unchanged inputs.
 - [ ] **v0.2.3 — Window failure matrix.** Map current error tests to public variants. Fill gaps for both partitions, transfer, relaxation, invalid time/workspace, nonfinite norms and iteration exhaustion. Check all four caller slices bitwise.

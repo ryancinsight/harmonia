@@ -14,6 +14,7 @@ pub struct PairWorkspace<T> {
     storage: Box<[T]>,
     first: PartitionDimensions,
     second: PartitionDimensions,
+    needs_scratch: [bool; 2],
 }
 
 struct PartitionDimensions {
@@ -21,6 +22,25 @@ struct PartitionDimensions {
     input: usize,
     output: usize,
 }
+
+#[derive(Clone, Copy)]
+pub(super) struct TransferRoles {
+    destination: &'static str,
+    scratch: &'static str,
+    pub(super) result: &'static str,
+}
+
+pub(super) const FIRST_TO_SECOND: TransferRoles = TransferRoles {
+    destination: "first-to-second transfer destination",
+    scratch: "first-to-second transfer scratch",
+    result: "first-to-second transfer result",
+};
+
+pub(super) const SECOND_TO_FIRST: TransferRoles = TransferRoles {
+    destination: "second-to-first transfer destination",
+    scratch: "second-to-first transfer scratch",
+    result: "second-to-first transfer result",
+};
 
 pub(super) struct PartitionBuffers<'a, T> {
     pub(super) work: &'a mut [T],
@@ -30,17 +50,22 @@ pub(super) struct PartitionBuffers<'a, T> {
 }
 
 impl PartitionDimensions {
-    fn storage_len(&self) -> Option<usize> {
+    fn storage_len(&self, scratch: usize) -> Option<usize> {
         self.state
             .checked_add(self.output)?
-            .checked_add(self.input.checked_mul(2)?)
+            .checked_add(self.input)?
+            .checked_add(scratch)
     }
 
-    fn split<'a, T>(&self, storage: &'a mut [T]) -> (PartitionBuffers<'a, T>, &'a mut [T]) {
+    fn split<'a, T>(
+        &self,
+        storage: &'a mut [T],
+        scratch: usize,
+    ) -> (PartitionBuffers<'a, T>, &'a mut [T]) {
         let (work, storage) = storage.split_at_mut(self.state);
         let (output, storage) = storage.split_at_mut(self.output);
         let (guess, storage) = storage.split_at_mut(self.input);
-        let (transfer, rest) = storage.split_at_mut(self.input);
+        let (transfer, rest) = storage.split_at_mut(scratch);
         (
             PartitionBuffers {
                 work,
@@ -106,17 +131,20 @@ where
             validate_dimension(role, expected, actual)?;
         }
         validate_transfer(
-            "first-to-second transfer destination",
+            FIRST_TO_SECOND,
             model.first_to_second(),
             self.first.output,
             self.second.input,
+            scratch_dimension(self.needs_scratch[1], self.second.input),
         )?;
         validate_transfer(
-            "second-to-first transfer destination",
+            SECOND_TO_FIRST,
             model.second_to_first(),
             self.second.output,
             self.first.input,
-        )
+            scratch_dimension(self.needs_scratch[0], self.first.input),
+        )?;
+        Ok(())
     }
 
     /// Allocate and validate storage for `model`.
@@ -149,7 +177,8 @@ where
             }
         }
 
-        let second_transfer = model.first_to_second().destination_dimension(first_output);
+        let first_to_second = model.first_to_second();
+        let second_transfer = first_to_second.destination_dimension(first_output);
         if second_transfer != second_input {
             return Err(WorkspaceError::TransferDimension {
                 role: "first-to-second transfer",
@@ -157,7 +186,8 @@ where
                 input: second_input,
             });
         }
-        let first_transfer = model.second_to_first().destination_dimension(second_output);
+        let second_to_first = model.second_to_first();
+        let first_transfer = second_to_first.destination_dimension(second_output);
         if first_transfer != first_input {
             return Err(WorkspaceError::TransferDimension {
                 role: "second-to-first transfer",
@@ -176,9 +206,13 @@ where
             input: second_input,
             output: second_output,
         };
+        let needs_scratch = [
+            second_to_first.requires_scratch(),
+            first_to_second.requires_scratch(),
+        ];
         let entries = first
-            .storage_len()
-            .zip(second.storage_len())
+            .storage_len(scratch_dimension(needs_scratch[0], first_input))
+            .zip(second.storage_len(scratch_dimension(needs_scratch[1], second_input)))
             .and_then(|(first, second)| first.checked_add(second))
             .ok_or(WorkspaceError::CapacityOverflow)?;
         Layout::array::<T>(entries).map_err(|_| WorkspaceError::CapacityOverflow)?;
@@ -186,12 +220,19 @@ where
             storage: vec![<T as NumericElement>::ZERO; entries].into_boxed_slice(),
             first,
             second,
+            needs_scratch,
         })
     }
 
     pub(super) fn buffers(&mut self) -> [PartitionBuffers<'_, T>; 2] {
-        let (first, rest) = self.first.split(&mut self.storage);
-        let (second, _) = self.second.split(rest);
+        let (first, rest) = self.first.split(
+            &mut self.storage,
+            scratch_dimension(self.needs_scratch[0], self.first.input),
+        );
+        let (second, _) = self.second.split(
+            rest,
+            scratch_dimension(self.needs_scratch[1], self.second.input),
+        );
         [first, second]
     }
 }
@@ -213,18 +254,36 @@ pub(super) fn validate_dimension<T, FirstError, SecondError>(
 }
 
 pub(super) fn validate_transfer<T, FirstError, SecondError, Policy>(
-    role: &'static str,
+    roles: TransferRoles,
     policy: &Policy,
     source_dimension: usize,
-    scratch_dimension: usize,
-) -> Result<(), CouplingError<T, FirstError, SecondError>>
+    destination_dimension: usize,
+    scratch_capacity: usize,
+) -> Result<usize, CouplingError<T, FirstError, SecondError>>
 where
     T: Clone,
     Policy: Transfer<T>,
 {
     validate_dimension(
-        role,
-        scratch_dimension,
+        roles.destination,
+        destination_dimension,
         policy.destination_dimension(source_dimension),
-    )
+    )?;
+    let required = scratch_dimension(policy.requires_scratch(), destination_dimension);
+    if required > scratch_capacity {
+        return Err(CouplingError::Dimension {
+            role: roles.scratch,
+            expected: required,
+            actual: scratch_capacity,
+        });
+    }
+    Ok(required)
+}
+
+fn scratch_dimension(requires_scratch: bool, destination_dimension: usize) -> usize {
+    if requires_scratch {
+        destination_dimension
+    } else {
+        0
+    }
 }

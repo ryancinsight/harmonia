@@ -505,3 +505,57 @@ fn contiguous_three_to_two_transfer_solves_the_analytical_system() {
     }
     assert!(report.iterations > 1);
 }
+
+#[test]
+fn scratch_policy_rejects_a_range_workspace_before_advancing() {
+    let calls = Rc::new(Cell::new(0));
+    let borrowed = PairComponents::new(
+        sized_partition(0.5, &calls),
+        sized_partition(0.25, &calls),
+        RangeTransfer::<0, 1>,
+        IdentityTransfer,
+        FullRelaxation,
+    );
+    let workspace = PairWorkspace::for_model(&borrowed).expect("compatible dimensions");
+    let copied = PairComponents::new(
+        sized_partition(0.5, &calls),
+        sized_partition(0.25, &calls),
+        IndexTransfer::<0>,
+        IdentityTransfer,
+        FullRelaxation,
+    );
+    let mut pair =
+        PartitionedPair::<_, f64, 1, 1>::new(copied, workspace).expect("positive subcycle ratio");
+    let (mut first_state, mut second_state, mut first_input, mut second_input) =
+        ([1.0_f64], [2.0_f64], [-0.0_f64], [4.0_f64]);
+    let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
+    let result = pair.solve_window(
+        instant(),
+        window(),
+        &mut first_state,
+        &mut second_state,
+        &mut first_input,
+        &mut second_input,
+        &policy,
+        &mut NoObserver,
+    );
+    assert!(matches!(
+        result,
+        Err(CouplingError::Dimension {
+            role: "first-to-second transfer scratch",
+            expected: 1,
+            actual: 0,
+        })
+    ));
+    assert_eq!(calls.get(), 0);
+    assert_eq!(
+        [
+            first_state[0],
+            second_state[0],
+            first_input[0],
+            second_input[0]
+        ]
+        .map(f64::to_bits),
+        [1.0_f64, 2.0, -0.0, 4.0].map(f64::to_bits),
+    );
+}

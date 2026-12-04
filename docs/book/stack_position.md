@@ -94,9 +94,10 @@ no information about where the bad eigenvalue comes from.
 
 Use `RangeTransfer<START, LENGTH>` when a receiver consumes a contiguous
 region of a larger export. Both parameters are known at compile time.
-The transfer checks the caller's scratch length and returns a borrow of
-the selected source entries. It performs no element copies, and the workspace
-continues to reserve scratch under the common transfer contract.
+The transfer borrows the selected source entries without copying them. The
+workspace reserves scratch only for policies that require it. Replacing a
+borrow-only policy with a scratch-backed one requires a workspace with
+enough capacity, even when source and destination dimensions match.
 The [three-to-two fixture](https://github.com/ryancinsight/harmonia/blob/main/tests/workspace_contract/matrices.rs)
 checks the coupled solution against its analytical fixed point.
 
@@ -128,7 +129,7 @@ configuration, fixed for the duration of a run.
 `PairWorkspace::for_model` performs every allocation required by the coupling
 workspace. It reads the six dimensions from the two partitions, rejects any
 that is zero, checks each directed transfer's destination dimension against the
-receiving partition's input, and checks that all eight buffers fit in one
+receiving partition's input, and checks that its required buffers fit in one
 backing slice. The solver borrows disjoint views into that allocation. Each
 iteration starts from the caller's original state slices and uses transfer
 results directly from their returned storage. The caller's four slices are

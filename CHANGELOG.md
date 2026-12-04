@@ -14,6 +14,8 @@ All notable changes to Harmonia are documented in this file.
 ### Changed
 
 - Share scratch dimension validation across static transfer policies.
+- Omit destination scratch for range transfers while preserving workspace
+  validation for scratch-backed policies.
 
 ## 0.1.9
 

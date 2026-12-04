@@ -83,6 +83,12 @@ fn range_transfer_borrows_the_source_without_touching_scratch() {
     assert_eq!(result.as_ptr(), source[1..].as_ptr());
     assert_eq!(result.as_ref(), &[5, 8]);
     assert_eq!(scratch, [99; 2]);
+
+    let result = RangeTransfer::<1, 2>
+        .transfer(&source, &mut [])
+        .expect("a borrowed range needs no scratch");
+    assert_eq!(result.as_ptr(), source[1..].as_ptr());
+    assert_eq!(result.as_ref(), &[5, 8]);
 }
 
 #[test]
