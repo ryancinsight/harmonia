@@ -145,19 +145,19 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 
 <a id="harmonia-ladder-reached-versions"></a>
 ### HARMONIA-LADDER-REACHED-VERSIONS — Reach planned versions only by release — blocked
-
 - priority: verification
 - milestone: M-baseline
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
 - scope: `Cargo.toml`, `backlog/milestones.md`
 - needs: HARMONIA-UNRELEASED-SOURCE-VERSIONS
 - Blocker: release authority; re-open on the release answer.
-- Outcome and acceptance: only a release commit raises `version =`, and it
-  deletes every block whose planned version it reaches, in ladder order. A
-  manifest of 0.2.0 reaches M-baseline (0.1.10) and M-contract-proof (0.2.0)
-  (derived from `ladder_counts`). Raising a surviving block's planned version
-  past the manifest also zeroes the count and fails this item.
-- Next step: apply at the release commit once the release item is answered.
+- Outcome and acceptance: rejects a commit that raises `version =` outside an authorized release or edits
+  planned versions to absorb a raise, and any commit, a release included, that deletes a block whose exits do
+  not pass at a fetched default commit. Accepts the closing sweep that deletes a block once its exits pass, then
+  a release at that version; and, after a release the user authorizes past an open block, a ladder rewrite above
+  the new manifest under a judge verdict. The derived next patch (0.1.10, absent a SemVer break) is M-baseline's
+  planned version, so no release can happen before M-baseline closes or the ladder is rewritten.
+- Next step: apply at the closing sweep or the authorized release.
 
 <a id="harmonia-unreleased-source-versions"></a>
 ### HARMONIA-UNRELEASED-SOURCE-VERSIONS — Reconcile 0.1.6 through 0.1.9 with the release record — blocked
@@ -166,14 +166,13 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 - milestone: M-baseline
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
 - scope: `Cargo.toml`, `backlog/release-checklist.md`
-- Blocker: release authority; re-open on the release answer naming the version
-  derived for `harmonia-coupling`.
-- Outcome and acceptance: `Cargo.toml` went from 0.1.5 to 0.1.9 in four commits
-  with no release tag; the registry record in the backlog is 0.1.5. Closed when
-  the answered version is both an annotated `v<version>` tag reachable from main
-  and an unyanked crates.io sparse-index entry. A tag alone, or a manifest set
-  to the version with a failed or skipped publish, does not close it.
-- Next step: run the SemVer gate, then release the derived version.
+- Blocker: release authority; re-open on the release answer naming the derived version.
+- Outcome and acceptance: `Cargo.toml` went from 0.1.5 to 0.1.9 in four commits with no release tag; the
+  registry record in the backlog is 0.1.5. Closed when the answered version is both an annotated `v<version>`
+  tag reachable from main and an unyanked crates.io sparse-index entry. A tag alone, or a manifest set to the
+  version with a failed or skipped publish, does not close it.
+- Next step: no release can happen until M-baseline closes or the ladder is rewritten, since the derived patch
+  (0.1.10) is its planned version; then run the SemVer gate and release the derived version.
 
 <a id="harmonia-handoff-archive-line"></a>
 ### HARMONIA-HANDOFF-ARCHIVE-LINE — Split the three clauses of the archive handoff line — todo
