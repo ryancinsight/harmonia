@@ -1,6 +1,6 @@
 use alloc::borrow::Cow;
 
-use super::{Transfer, TransferError};
+use super::{Transfer, TransferError, validate_scratch};
 
 /// Const-generic single-entry selection transfer.
 ///
@@ -23,12 +23,7 @@ where
         source: &'a [T],
         scratch: &'a mut [T],
     ) -> Result<Cow<'a, [T]>, TransferError> {
-        if scratch.len() != 1 {
-            return Err(TransferError::Dimension {
-                expected: 1,
-                actual: scratch.len(),
-            });
-        }
+        validate_scratch(1, scratch.len())?;
         let Some(value) = source.get(SOURCE) else {
             return Err(TransferError::SourceIndex {
                 index: SOURCE,

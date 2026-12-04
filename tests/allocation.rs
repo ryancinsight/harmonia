@@ -14,7 +14,7 @@ use std::{alloc::System, borrow::Cow};
 use athena_core::ConvergencePolicy;
 use harmonia::{
     CouplingError, FixedRelaxation, FullRelaxation, IdentityTransfer, PairComponents,
-    PairWorkspace, PartitionedPair, Relaxation, Transfer, TransferError,
+    PairWorkspace, PartitionedPair, RangeTransfer, Relaxation, Transfer, TransferError,
 };
 use mnemosyne::counting::{AllocationDelta, CountingAllocator, measure};
 
@@ -48,6 +48,34 @@ fn workspace_allocates_only_working_states_and_interfaces() {
     assert_eq!(delta.allocations, 1);
     assert_eq!(delta.reallocations, 0);
     let entries = first.state + second.state + 3 * (first.input + second.input);
+    assert_eq!(delta.bytes_allocated, entries * size_of::<f64>());
+}
+
+#[test]
+fn range_workspace_omits_unused_transfer_scratch() {
+    let first = Dimensions {
+        state: 3,
+        input: 5,
+        output: 7,
+    };
+    let second = Dimensions {
+        state: 11,
+        input: 6,
+        output: 6,
+    };
+    let model = PairComponents::new(
+        first,
+        second,
+        RangeTransfer::<1, 6>,
+        RangeTransfer::<1, 5>,
+        FullRelaxation,
+    );
+    let (workspace, delta) = measure(|| PairWorkspace::<f64>::for_model(&model));
+    let _workspace = workspace.expect("both ranges fit their receiving dimensions");
+    assert_eq!(delta.allocations, 1);
+    assert_eq!(delta.reallocations, 0);
+    let entries =
+        first.state + second.state + first.output + second.output + first.input + second.input;
     assert_eq!(delta.bytes_allocated, entries * size_of::<f64>());
 }
 

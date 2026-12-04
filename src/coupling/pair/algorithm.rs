@@ -12,7 +12,10 @@ use super::{
     CouplingError, CouplingReport, PairConstructionError, PairWorkspace,
     metrics::pair_metrics,
     window::WindowSchedule,
-    workspace::{PartitionBuffers, validate_dimension, validate_transfer},
+    workspace::{
+        FIRST_TO_SECOND, PartitionBuffers, SECOND_TO_FIRST, TransferRoles, validate_dimension,
+        validate_transfer,
+    },
 };
 
 /// Transactional synchronous Jacobi coupling of two partitions.
@@ -143,15 +146,15 @@ where
                 self.model.first_to_second(),
                 first.output,
                 second.transfer,
-                "first-to-second transfer destination",
-                "first-to-second transfer result",
+                second.guess.len(),
+                FIRST_TO_SECOND,
             )?;
             let first_candidate = checked_transfer(
                 self.model.second_to_first(),
                 second.output,
                 first.transfer,
-                "second-to-first transfer destination",
-                "second-to-first transfer result",
+                first.guess.len(),
+                SECOND_TO_FIRST,
             )?;
             let (residual_norm, candidate_norm) = pair_metrics(
                 first.guess,
@@ -301,18 +304,17 @@ fn checked_transfer<'a, T, FirstError, SecondError, P>(
     policy: &P,
     source: &'a [T],
     scratch: &'a mut [T],
-    destination_role: &'static str,
-    result_role: &'static str,
+    destination_len: usize,
+    roles: TransferRoles,
 ) -> Result<Cow<'a, [T]>, CouplingError<T, FirstError, SecondError>>
 where
     T: Clone,
     P: Transfer<T>,
 {
-    let destination_len = scratch.len();
-    validate_transfer(destination_role, policy, source.len(), destination_len)?;
+    let required = validate_transfer(roles, policy, source.len(), destination_len, scratch.len())?;
     let result = policy
-        .transfer(source, scratch)
+        .transfer(source, &mut scratch[..required])
         .map_err(CouplingError::Transfer)?;
-    validate_dimension(result_role, destination_len, result.len())?;
+    validate_dimension(roles.result, destination_len, result.len())?;
     Ok(result)
 }
