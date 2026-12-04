@@ -4,6 +4,7 @@
 - Date: 2026-11-09
 - Decision class: [arch]
 - Revision: 2026-12-03 - Record the registry baseline, product gates and incremental release ladder.
+- Revision: 2026-12-04 - Plan M-baseline at 0.1.10, the qualification slot of the checklist, because Cargo.toml reads 0.1.9 unreleased (no release tag; the registry record in the backlog is 0.1.5) and a planned version the manifest has reached counts as Atlas ladder debt; evidence: `git log -G'^version = ' -- Cargo.toml` and `git tag -l`.
 
 ## Context
 

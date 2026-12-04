@@ -127,5 +127,70 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   recovery, and complete blocking SemVer and both F15 reruns at freeze.
 - Depends on: numerical and performance gates. Target sprints 0.6.0–0.9.9.
 
+<a id="harmonia-ladder-baseline-standing"></a>
+### HARMONIA-LADDER-BASELINE-STANDING — Complete M-baseline's closure conditions — todo
+
+- priority: verification
+- milestone: M-baseline
+- basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
+- scope: `backlog/milestones.md`, `backlog/release-checklist.md`
+- needs: none
+- Outcome and acceptance: the M-baseline block names what closes it. Each open
+  checklist slot (v0.1.7 provider identity, v0.1.8 performance baseline,
+  v0.1.9 gate hygiene) has a runnable check that fails at the selected default
+  commit. The block states a target for the harmonia conformance row, whose
+  Atlas baseline holds `member_lockfile_copies` at 1, and the installed-state
+  assertions the first milestone requires. A ladder verdict runs every named
+  check, sees each fail, and `ladder_counts` stays at zero.
+- Next step: derive the three checks from the slot texts and the handoff.
+
+<a id="harmonia-ladder-reached-versions"></a>
+### HARMONIA-LADDER-REACHED-VERSIONS — Raise the manifest only with an unreached ladder — blocked
+
+- priority: verification
+- milestone: M-baseline
+- basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
+- scope: `Cargo.toml`, `backlog/milestones.md`
+- needs: HARMONIA-UNRELEASED-SOURCE-VERSIONS
+- Blocker: no landed change raises `version =` above 0.1.9. Re-open when one
+  is proposed.
+- Outcome and acceptance: `ladder_counts` reports `ladder_versions_reached` 0 at
+  the head that raises the manifest. A manifest of 0.2.0 reaches M-baseline
+  (0.1.10) and M-contract-proof (0.2.0), so that head closes or retargets both
+  blocks. Derived from the counting in `atlas-board-lint.py`; checked by
+  running `atlas-conformance.py check --repo harmonia` at that head.
+
+<a id="harmonia-unreleased-source-versions"></a>
+### HARMONIA-UNRELEASED-SOURCE-VERSIONS — Reconcile 0.1.6 through 0.1.9 with the release record — blocked
+
+- priority: verification
+- milestone: M-baseline
+- basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
+- scope: `Cargo.toml`, `backlog/release-checklist.md`
+- needs: none
+- Blocker: release authority. Re-open when the release answer names the
+  version derived for the changes since 0.1.5.
+- Outcome and acceptance: `Cargo.toml` went from 0.1.5 to 0.1.9 in four
+  commits with no release tag, and the registry record in the backlog is 0.1.5.
+  The versioning rule changes a manifest version only in the release commit.
+  Closed when a `v<version>` tag on the default branch matches the manifest
+  version.
+
+<a id="harmonia-handoff-archive-line"></a>
+### HARMONIA-HANDOFF-ARCHIVE-LINE — Split the archive-binding line of the handoff — todo
+
+- priority: verification
+- milestone: M-baseline
+- basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
+- scope: `docs/atlas-v1-handoffs.md`
+- needs: none
+- Outcome and acceptance: the unchecked line "Bind the downloaded 0.1.5
+  archive" covers two gates. The first, binding the archive to its checksum
+  and VCS revision, is recorded under "Harmonia 0.1.5 archive receipt". The
+  second, `cargo package --locked` and `cargo publish --dry-run --locked` for
+  later candidates, stays open. Tick the first as its own line with a link to
+  the receipt and keep the second unchecked. Check: `grep -n` finds no
+  unchecked line holding both gates.
+
 The [gap audit](gap_audit.md) preserves delivered numerical, workspace, CI
 and ADR-index work.
