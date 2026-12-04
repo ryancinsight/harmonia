@@ -141,11 +141,11 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 - Outcome and acceptance: each open slot (v0.1.7 to v0.1.9 and the v0.1.10
   qualification) has an exactly named test in `tests/` that fails at the basis
   and passes only after that slot's work; prose or an already-passing command
-  does not count. The block states a target for `member_lockfile_copies` (1 in
-  the Atlas baseline; main clears the row's other counts). Installed-state
+  does not count. The target for `member_lockfile_copies` is 0. The shared
+  Atlas lockfile guard checks the registry-only lock in CI. Installed-state
   assertions are Atlas conformance work: `atlas-conformance.py` asserts neither
   `include.path` nor `core.hooksPath` (one-file grep), so text cannot meet them.
-- Next step: name the v0.1.7 check from the slot text.
+- Evidence: the exact allocation test in M-baseline covers the mixed borrowed and scratch path, including retry. The v0.1.7 downstream checks and complete v0.1.10 receipt remain open.
 
 <a id="harmonia-ladder-reached-versions"></a>
 ### HARMONIA-LADDER-REACHED-VERSIONS — Reach planned versions only by release — blocked
