@@ -190,5 +190,69 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   --locked` through the publishing lane: unchecked. Ticking or dropping (2) fails.
 - Next step: split the line.
 
+<a id="harmonia-ladder-verdict"></a>
+### HARMONIA-LADDER-VERDICT — Run the ten exit checks before trusting the ladder — todo
+
+- priority: verification
+- milestone: M-baseline
+- basis: 81157c0056dfc499608a1b079e4b5f64652b8581
+- scope: `backlog/milestones.md`, `docs/adr/0005-release-scope-1-0.md`
+- needs: HARMONIA-LADDER-BASELINE-STANDING
+- Outcome and acceptance: a judged PR of its own holds a verdict that ran the
+  ten exit commands at one fetched default commit, each rc shown, and rewrites
+  any milestone whose exits all pass there. The seven exit tests the ladder
+  names exist at the basis; no record shows a run. Rejects an exit read, not
+  run; a failure made by `#[ignore]`, a missing name or a false assertion; a
+  block deleted, weakened or moved without an ADR 0005 revision note.
+- Next step: run the M-contract-proof exits overlay-free.
+
+<a id="harmonia-baseline-standing-owners"></a>
+### HARMONIA-BASELINE-STANDING-OWNERS — Put each baseline check where it can run — todo
+
+- priority: verification
+- milestone: M-baseline
+- basis: 81157c0056dfc499608a1b079e4b5f64652b8581
+- scope: `backlog.md`
+- needs: none
+- Outcome and acceptance: HARMONIA-LADDER-BASELINE-STANDING carries a `needs:`
+  line naming the id in meta `backlog/atlas-conformance-installed-state.md`, and
+  its v0.1.7 check is a test in Ares and one in CFDrs reading the consumer's own
+  `Cargo.lock` at a named revision, failing at the basis; harmonia `tests/` cannot
+  see those graphs. Rejects the id in prose only; the installed-state sentence
+  deleted; a harmonia test over a committed lock excerpt, which passes at basis.
+- Next step: add the `needs:` line, then hand the two consumer checks to their boards.
+
+<a id="harmonia-reached-versions-rewrite"></a>
+### HARMONIA-REACHED-VERSIONS-REWRITE — Make the reached-versions rule decidable — todo
+
+- priority: verification
+- milestone: M-baseline
+- basis: 81157c0056dfc499608a1b079e4b5f64652b8581
+- scope: `backlog.md`
+- needs: none
+- Outcome and acceptance: HARMONIA-LADDER-REACHED-VERSIONS is `todo` with
+  `needs:` HARMONIA-LADDER-BASELINE-STANDING, not the release item; release
+  authority blocks its release step only. It says a ladder rewrite lands at or
+  before the release commit, and that the rejected raise is one made outside an
+  authorized release. Rejects a dropped clause; release-then-rewrite order;
+  the `needs:` line removed, which readies the closing sweep too early.
+- Next step: rewrite that block in 15 lines of 90 columns, a blank after its heading.
+
+<a id="harmonia-release-record-binding"></a>
+### HARMONIA-RELEASE-RECORD-BINDING — Bind the release tag to the published source — todo
+
+- priority: verification
+- milestone: M-baseline
+- basis: 81157c0056dfc499608a1b079e4b5f64652b8581
+- scope: `backlog.md`
+- needs: none
+- Outcome and acceptance: HARMONIA-UNRELEASED-SOURCE-VERSIONS also closes only
+  when the annotated tag's commit equals `git.sha1` in `.cargo_vcs_info.json` of
+  the registry-downloaded crate, and wraps within 90 columns. It and
+  HARMONIA-HANDOFF-ARCHIVE-LINE carry `needs:` lines. Rejects a tag on a later
+  main commit than the published source; the sha1 read from a local `cargo
+  package` output; a `needs:` line left off either block.
+- Next step: add the sha1 clause, the two `needs:` lines and the wrap.
+
 The [gap audit](gap_audit.md) preserves delivered numerical, workspace, CI
 and ADR-index work.
