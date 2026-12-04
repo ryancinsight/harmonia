@@ -1,5 +1,13 @@
 # Harmonia correctness audits
 
+<a id="atlas-harmonia-allowattr-008"></a>
+## Test fixture lint handling
+
+`ATLAS-HARMONIA-ALLOWATTR-008` is resolved in the 0.1.9 candidate.
+The shared test fixtures compile without a blanket dead-code allowance.
+Clippy now denies allowance attributes to keep suppressions scoped with
+expectations.
+
 ## Verified downstream provider migration
 
 A new external Cargo project resolved the consuming package without a pre-existing lock or provider overrides. Its registry graph includes `horae-time 0.4.0`. The committed lock passes 91 executed tests covering checkpoint replay, failed advances and the partitioned interface solve (0 tests excluded or skipped in that run).

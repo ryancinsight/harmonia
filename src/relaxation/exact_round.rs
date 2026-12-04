@@ -10,7 +10,7 @@ use core::cmp::Ordering;
 
 use eunomia::{NumericElement, RealField};
 
-use super::fixed::two_sum;
+use crate::rounding::two_sum;
 
 // The update has five terms (one current value and two product pairs). A
 // rounding threshold adds at most two more; TwoSum never increases the count.

@@ -1,10 +1,8 @@
 //! Shared per-interface relaxation machinery.
 //!
-//! [`FullRelaxation`](super::FullRelaxation) and
-//! [`FixedRelaxation`](super::FixedRelaxation) differ only in their pointwise
-//! step, so both route through [`update_pair_slices`]. Keeping the length
-//! check, the finiteness scan, and the write in one place lets every policy
-//! inherit the same transactional "no mutation on error" guarantee.
+//! Full and fixed relaxation use the same dimension and finiteness scan,
+//! preserving the order of errors and committing only after both interfaces
+//! pass validation.
 
 use eunomia::NumericElement;
 
@@ -29,11 +27,12 @@ pub(crate) fn validate_dimensions<T>(
     }
 }
 
-fn validate_slice<T, F>(
+fn scan_slice<T, F>(
     current: &[T],
     candidate: &[T],
     index_offset: usize,
     step: &F,
+    mut accept: impl FnMut(usize, T),
 ) -> Result<(), RelaxationError>
 where
     T: NumericElement,
@@ -43,11 +42,13 @@ where
     for (index, (current_value, candidate_value)) in
         current.iter().zip(candidate.iter()).enumerate()
     {
-        if !step(*current_value, *candidate_value).is_finite() {
+        let updated = step(*current_value, *candidate_value);
+        if !updated.is_finite() {
             return Err(RelaxationError::NonFinite {
                 index: index_offset + index,
             });
         }
+        accept(index, updated);
     }
     Ok(())
 }
@@ -62,38 +63,10 @@ where
     }
 }
 
-/// Validate and then write a single interface slice through `step`.
-///
-/// The slice is scanned in full for finiteness before any entry is written, so
-/// a rejected update leaves `current` untouched.
-///
-/// # Errors
-///
-/// Returns a dimension mismatch or the absolute index of the first entry whose
-/// `step` result is non-finite.
-pub(crate) fn update_slice<T, F>(
-    current: &mut [T],
-    candidate: &[T],
-    index_offset: usize,
-    step: F,
-) -> Result<(), RelaxationError>
-where
-    T: NumericElement,
-    F: Fn(T, T) -> T,
-{
-    validate_slice(current, candidate, index_offset, &step)?;
-    apply_slice(current, candidate, &step);
-    Ok(())
-}
-
 /// Validate and update both interfaces of a coupled pair through `step`.
 ///
-/// The first interface is validated without writing it, then the second is
-/// validated and written, then the first is written. Neither interface is
-/// mutated until both have passed the finiteness scan, which preserves the
-/// transactional contract of [`Relaxation`](super::Relaxation) across the pair
-/// while validating each slice before it is written. The scan order matches the
-/// concatenated interface so the reported index is offset past the first slice.
+/// Neither interface is mutated until both have passed the finiteness scan.
+/// The reported index for the second interface is offset by the first length.
 ///
 /// # Errors
 ///
@@ -108,10 +81,59 @@ pub(crate) fn update_pair_slices<T, F>(
 ) -> Result<(), RelaxationError>
 where
     T: NumericElement,
-    F: Fn(T, T) -> T + Copy,
+    F: Fn(T, T) -> T,
 {
-    validate_slice(first_current, first_candidate, 0, &step)?;
-    update_slice(second_current, second_candidate, first_current.len(), step)?;
+    scan_slice(first_current, first_candidate, 0, &step, |_, _| {})?;
+    scan_slice(
+        second_current,
+        second_candidate,
+        first_current.len(),
+        &step,
+        |_, _| {},
+    )?;
+    apply_slice(second_current, second_candidate, &step);
     apply_slice(first_current, first_candidate, &step);
+    Ok(())
+}
+
+/// Stage small pairs on the stack to avoid evaluating expensive updates twice.
+pub(super) fn update_pair_staged<const CAPACITY: usize, T, F>(
+    first_current: &mut [T],
+    first_candidate: &[T],
+    second_current: &mut [T],
+    second_candidate: &[T],
+    step: F,
+) -> Result<(), RelaxationError>
+where
+    T: NumericElement,
+    F: Fn(T, T) -> T,
+{
+    let first_len = first_current.len();
+    let len = first_len.saturating_add(second_current.len());
+    if !(4..=CAPACITY).contains(&len) {
+        return update_pair_slices(
+            first_current,
+            first_candidate,
+            second_current,
+            second_candidate,
+            step,
+        );
+    }
+    let mut scratch = [<T as NumericElement>::ZERO; CAPACITY];
+    let (first, second) = scratch[..len].split_at_mut(first_len);
+    scan_slice(first_current, first_candidate, 0, &step, |index, value| {
+        first[index] = value;
+    })?;
+    scan_slice(
+        second_current,
+        second_candidate,
+        first_len,
+        &step,
+        |index, value| {
+            second[index] = value;
+        },
+    )?;
+    second_current.copy_from_slice(second);
+    first_current.copy_from_slice(first);
     Ok(())
 }

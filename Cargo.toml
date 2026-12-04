@@ -1,6 +1,6 @@
 [package]
 name = "harmonia-coupling"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 rust-version = "1.95"
 authors = ["Ryan Clanton <ryanclanton@outlook.com>"]
@@ -47,6 +47,7 @@ pedantic = { level = "deny", priority = -1 }
 # layer, so the print/`dbg!` family is denied too; `examples/` carry a per-file
 # `#![expect(...)]` because a runnable example's stdout is its deliverable.
 unwrap_used = "deny"
+allow_attributes = "deny"
 print_stdout = "deny"
 print_stderr = "deny"
 dbg_macro = "deny"
