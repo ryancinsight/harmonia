@@ -109,6 +109,10 @@ and the last one is the typed duration from the running cursor to the window
 endpoint. The final advance therefore lands on the endpoint exactly, whatever the
 rounding did in between.
 
+The solver computes the shared endpoint once per window. Each partition's
+first evaluation validates the child and final steps for replay. Preparation
+errors are reported at the affected partition's advance stage.
+
 Each call receives a `Substep<T>` carrying the start instant, the positive step
 size, the zero-based index, and the total count — enough for a partition to know
 where in the window it is without being told separately.

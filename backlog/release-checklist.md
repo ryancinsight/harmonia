@@ -44,6 +44,7 @@ blockers. The [milestone ladder](milestones.md) defines promotion gates.
 - [ ] **v0.1.7 — Provider identity.** Capture lock and feature trees for Ares and CFDrs. Test that their `ConvergencePolicy` and observers share Harmonia’s Athena Core source where used. Capture the Horae Time and Eunomia identities too.
   Ares [#117](https://github.com/ryancinsight/ares/pull/117) adopted the registry cohort and passed the structural-window test. CFDrs still uses Git Harmonia and Git Athena. The [handoff](../docs/atlas-v1-handoffs.md#consumer-registry-evidence) records both resolved cohorts. This candidate also qualifies the shared norm reduction.
 - [ ] **v0.1.8 — Performance baseline.** On 0.1.5 measure setup bytes, borrowed and scratch-backed steady-state solves, and rejected/retried windows. Compare construction against the eight-allocation 0.1.5 fixture and verify zero Harmonia allocations during reuse.
+  The 0.1.8 candidate prepares shared window timing once. Check distinct and equal ratios, endpoint rounding, partition error order, and allocation-free replay.
 - [ ] **v0.1.9 — Board and gate hygiene.** Resolve ALLOWATTR-008, run Atlas board lint and lock/feature checks, and update the handoff with the archive receipt or its blocker.
 
 ## v0.2.x — Two-partition contract proof

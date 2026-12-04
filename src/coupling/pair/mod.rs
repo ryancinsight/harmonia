@@ -5,6 +5,7 @@ mod error;
 mod metrics;
 mod model;
 mod report;
+mod window;
 mod workspace;
 
 pub use algorithm::PartitionedPair;
