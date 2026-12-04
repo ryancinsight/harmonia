@@ -151,6 +151,22 @@ fn unit_weight_keeps_both_interfaces_on_nonfinite_input() {
 }
 
 #[test]
+fn unit_weight_validates_the_second_length_before_copying_either_slice() {
+    let mut first = [-0.0_f64; 256];
+    let mut second = [2.0_f64; 256];
+    let mut policy = FixedRelaxation::new(1.0).expect("unit weight is valid");
+    assert_eq!(
+        policy.update_pair(&mut first, &[1.0; 256], &mut second, &[0.0; 255]),
+        Err(RelaxationError::Dimension {
+            current: 256,
+            candidate: 255
+        })
+    );
+    assert_eq!(first.map(f64::to_bits), [(-0.0_f64).to_bits(); 256]);
+    assert_eq!(second.map(f64::to_bits), [2.0_f64.to_bits(); 256]);
+}
+
+#[test]
 fn representable_differences_keep_the_fused_single_precision_result() {
     for (current, candidate, weight) in [
         (1.25_f32, 3.75_f32, 0.3_f32),

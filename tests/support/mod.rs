@@ -5,7 +5,7 @@ use athena_core::{ConvergencePolicy, IterationObserver, IterationState};
 use eunomia::{FloatElement, NumericElement, RealField};
 use harmonia::{
     CouplingError, CouplingReport, FullRelaxation, IdentityTransfer, PairComponents, PairWorkspace,
-    Partition, PartitionedPair, Substep,
+    Partition, PartitionedPair, Substep, Transfer,
 };
 use horae::time::{Instant, StepSize};
 
@@ -242,13 +242,8 @@ where
 }
 
 /// The identity-transfer, full-relaxation linear model shared by most tests.
-pub type LinearModel<T> = PairComponents<
-    LinearPartition<T>,
-    LinearPartition<T>,
-    IdentityTransfer,
-    IdentityTransfer,
-    FullRelaxation,
->;
+pub type LinearModel<T, Forward = IdentityTransfer, Reverse = IdentityTransfer> =
+    PairComponents<LinearPartition<T>, LinearPartition<T>, Forward, Reverse, FullRelaxation>;
 
 /// Build a single-element linear pair with the requested subcycle counts.
 pub fn linear_pair<T, const FIRST: usize, const SECOND: usize>(
@@ -270,8 +265,8 @@ where
 }
 
 /// Advance a linear `pair` by one window, reading its state through `scaffold`.
-pub fn solve<T, O, const FIRST: usize, const SECOND: usize>(
-    pair: &mut PartitionedPair<LinearModel<T>, T, FIRST, SECOND>,
+pub fn solve<T, O, Forward, Reverse, const FIRST: usize, const SECOND: usize>(
+    pair: &mut PartitionedPair<LinearModel<T, Forward, Reverse>, T, FIRST, SECOND>,
     span: T,
     policy: &ConvergencePolicy<T>,
     scaffold: &mut Scaffold<T>,
@@ -280,6 +275,8 @@ pub fn solve<T, O, const FIRST: usize, const SECOND: usize>(
 where
     T: RealField,
     O: IterationObserver<T>,
+    Forward: Transfer<T>,
+    Reverse: Transfer<T>,
 {
     pair.solve_window(
         instant(),

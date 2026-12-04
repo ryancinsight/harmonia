@@ -113,6 +113,35 @@ the product acceptance items cover. The comparison does not exercise Ares or
 CFDrs. Both consumers already migrated to registry sources before this record;
 the comparison confirms rather than gates that move.
 
+### Coupling workspace baseline
+
+A locked arm64 macOS release probe compared the published `0.1.5` archive
+linked above with the source at
+[`42b307d3`](https://github.com/ryancinsight/harmonia/commit/42b307d3282a3774b1e4735dcf4de7baf3b6d5ee),
+whose manifest selects `0.1.9`. Both used Rust 1.97.0, the default `std`
+feature, overflow checks, and the same locked providers. The probe ran the
+public pair solver with preallocated `f64` state and interface slices,
+synthetic linear partitions taking one and three substeps, and 15 iterations
+to converge. It compared output bits, iteration counts and bitwise caller
+slice preservation after a forced one-iteration rejection.
+
+| Entries per interface | Transfer and window path | 0.1.5 median | 0.1.9 median |
+| --- | --- | ---: | ---: |
+| 2 | Source borrow | 840 ns | 633 ns |
+| 2 | Scratch copy | 895 ns | 687 ns |
+| 2 | Scratch copy, reject then retry | 954 ns | 756 ns |
+| 1,024 | Source borrow | 352 µs | 198 µs |
+| 1,024 | Scratch copy | 355 µs | 200 µs |
+| 1,024 | Scratch copy, reject then retry | 377 µs | 211 µs |
+
+The table reports medians over nine interleaved release samples per
+configuration. Workspace setup fell from eight allocations to one with the
+same heap payload at each size, 128 bytes and 65,536 bytes respectively.
+Thread-local counters found zero allocations, reallocations and
+deallocations during reuse, including rejection and retry. The runtime
+evidence applies to the synthetic fixture. Ares and CFDrs product benchmarks
+remain part of their independent handoffs.
+
 ### Manifest migration
 
 Harmonia adopted its 0.1.5 registry manifest in [#113](https://github.com/ryancinsight/harmonia/pull/113). The snippets below record the provider change and intended consumer dependency migrations. Qualify a new provider version when the existing archive differs incompatibly from the source used in a product.
