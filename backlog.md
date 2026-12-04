@@ -128,37 +128,36 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 - Depends on: numerical and performance gates. Target sprints 0.6.0–0.9.9.
 
 <a id="harmonia-ladder-baseline-standing"></a>
-### HARMONIA-LADDER-BASELINE-STANDING — Complete M-baseline's closure conditions — todo
+### HARMONIA-LADDER-BASELINE-STANDING — Give M-baseline runnable closure checks — todo
 
 - priority: verification
 - milestone: M-baseline
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
-- scope: `backlog/milestones.md`, `backlog/release-checklist.md`
-- needs: none
-- Outcome and acceptance: the M-baseline block names what closes it. Each open
-  checklist slot (v0.1.7 provider identity, v0.1.8 performance baseline,
-  v0.1.9 gate hygiene) has a runnable check that fails at the selected default
-  commit. The block states a target for the harmonia conformance row, whose
-  Atlas baseline holds `member_lockfile_copies` at 1, and the installed-state
-  assertions the first milestone requires. A ladder verdict runs every named
-  check, sees each fail, and `ladder_counts` stays at zero.
-- Next step: derive the three checks from the slot texts and the handoff.
+- scope: `backlog/milestones.md`, `backlog/release-checklist.md`, `tests/`
+- Outcome and acceptance: each open slot (v0.1.7 to v0.1.9 and the v0.1.10
+  qualification) has an exactly named test in `tests/` that fails at the basis
+  and passes only after that slot's work; prose or an already-passing command
+  does not count. The block states a target for `member_lockfile_copies` (1 in
+  the Atlas baseline; main clears the row's other counts). Installed-state
+  assertions are Atlas conformance work: `atlas-conformance.py` asserts neither
+  `include.path` nor `core.hooksPath` (one-file grep), so text cannot meet them.
+- Next step: name the v0.1.7 check from the slot text.
 
 <a id="harmonia-ladder-reached-versions"></a>
-### HARMONIA-LADDER-REACHED-VERSIONS — Raise the manifest only with an unreached ladder — blocked
+### HARMONIA-LADDER-REACHED-VERSIONS — Reach planned versions only by release — blocked
 
 - priority: verification
 - milestone: M-baseline
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
 - scope: `Cargo.toml`, `backlog/milestones.md`
 - needs: HARMONIA-UNRELEASED-SOURCE-VERSIONS
-- Blocker: no landed change raises `version =` above 0.1.9. Re-open when one
-  is proposed.
-- Outcome and acceptance: `ladder_counts` reports `ladder_versions_reached` 0 at
-  the head that raises the manifest. A manifest of 0.2.0 reaches M-baseline
-  (0.1.10) and M-contract-proof (0.2.0), so that head closes or retargets both
-  blocks. Derived from the counting in `atlas-board-lint.py`; checked by
-  running `atlas-conformance.py check --repo harmonia` at that head.
+- Blocker: release authority; re-open on the release answer.
+- Outcome and acceptance: only a release commit raises `version =`, and it
+  deletes every block whose planned version it reaches, in ladder order. A
+  manifest of 0.2.0 reaches M-baseline (0.1.10) and M-contract-proof (0.2.0)
+  (derived from `ladder_counts`). Raising a surviving block's planned version
+  past the manifest also zeroes the count and fails this item.
+- Next step: apply at the release commit once the release item is answered.
 
 <a id="harmonia-unreleased-source-versions"></a>
 ### HARMONIA-UNRELEASED-SOURCE-VERSIONS — Reconcile 0.1.6 through 0.1.9 with the release record — blocked
@@ -167,30 +166,30 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 - milestone: M-baseline
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
 - scope: `Cargo.toml`, `backlog/release-checklist.md`
-- needs: none
-- Blocker: release authority. Re-open when the release answer names the
-  version derived for the changes since 0.1.5.
-- Outcome and acceptance: `Cargo.toml` went from 0.1.5 to 0.1.9 in four
-  commits with no release tag, and the registry record in the backlog is 0.1.5.
-  The versioning rule changes a manifest version only in the release commit.
-  Closed when a `v<version>` tag on the default branch matches the manifest
-  version.
+- Blocker: release authority; re-open on the release answer naming the version
+  derived for `harmonia-coupling`.
+- Outcome and acceptance: `Cargo.toml` went from 0.1.5 to 0.1.9 in four commits
+  with no release tag; the registry record in the backlog is 0.1.5. Closed when
+  the answered version is both an annotated `v<version>` tag reachable from main
+  and an unyanked crates.io sparse-index entry. A tag alone, or a manifest set
+  to the version with a failed or skipped publish, does not close it.
+- Next step: run the SemVer gate, then release the derived version.
 
 <a id="harmonia-handoff-archive-line"></a>
-### HARMONIA-HANDOFF-ARCHIVE-LINE — Split the archive-binding line of the handoff — todo
+### HARMONIA-HANDOFF-ARCHIVE-LINE — Split the three clauses of the archive handoff line — todo
 
 - priority: verification
 - milestone: M-baseline
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
 - scope: `docs/atlas-v1-handoffs.md`
-- needs: none
-- Outcome and acceptance: the unchecked line "Bind the downloaded 0.1.5
-  archive" covers two gates. The first, binding the archive to its checksum
-  and VCS revision, is recorded under "Harmonia 0.1.5 archive receipt". The
-  second, `cargo package --locked` and `cargo publish --dry-run --locked` for
-  later candidates, stays open. Tick the first as its own line with a link to
-  the receipt and keep the second unchecked. Check: `grep -n` finds no
-  unchecked line holding both gates.
+- Outcome and acceptance: the unchecked "Bind the downloaded 0.1.5 archive"
+  line has three clauses; each takes its own line in its recorded state. (1) The
+  binding to checksum and VCS revision is recorded in the archive receipt:
+  tick with a link. (2) Verify extracted and clean consumer builds: the receipt
+  records extracted builds only and calls consumer acceptance separate: unchecked.
+  (3) Later candidates run `cargo package --locked` and `cargo publish --dry-run
+  --locked` through the publishing lane: unchecked. Ticking or dropping (2) fails.
+- Next step: split the line.
 
 The [gap audit](gap_audit.md) preserves delivered numerical, workspace, CI
 and ADR-index work.
