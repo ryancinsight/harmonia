@@ -1,6 +1,6 @@
 # Backlog - harmonia
 
-[Version-by-version checklist](backlog/release-checklist.md) ·
+[Version-by-version checklist](docs/release-checklist.md) ·
 [Milestone exits](backlog/milestones.md) ·
 [Atlas provider and consumer handoffs](docs/atlas-v1-handoffs.md)
 
@@ -121,7 +121,7 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 
 - priority: verification
 - milestone: M-freeze
-- basis: [version checklist and candidate commands](backlog/release-checklist.md)
+- basis: [version checklist and candidate commands](docs/release-checklist.md)
 - Outcome and acceptance: lock the implementor contract and feature support,
   qualify extracted archives and Git installations, run repeated-window
   recovery, and complete blocking SemVer and both F15 reruns at freeze.
@@ -132,7 +132,7 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 
 - priority: verification; milestone: M-baseline
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
-- scope: `backlog/milestones.md`, `backlog/release-checklist.md`, `tests/`
+- scope: `backlog/milestones.md`, `docs/release-checklist.md`, `tests/`
 - needs: HARMONIA-BASELINE-STANDING-OWNERS
 - Outcome and acceptance: each open slot (v0.1.7 to v0.1.9 and the v0.1.10
   qualification) has an exactly named test in `tests/` that fails at the basis
@@ -165,7 +165,7 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 - priority: verification
 - milestone: M-baseline
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
-- scope: `Cargo.toml`, `backlog/release-checklist.md`
+- scope: `Cargo.toml`, `docs/release-checklist.md`
 - needs: HARMONIA-LADDER-BASELINE-STANDING, HARMONIA-RELEASE-RECORD-BINDING
 - Blocker: release authority; re-open on the release answer naming the derived version.
 - Outcome and acceptance: `Cargo.toml` went from 0.1.5 to 0.1.9 in four commits with no release tag; the

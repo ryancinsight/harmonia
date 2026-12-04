@@ -16,7 +16,7 @@ A new external Cargo project resolved the consuming package without a pre-existi
 
 Reviewed Harmonia 0.1.4 at [3f3b0fd49273](https://github.com/ryancinsight/harmonia/tree/3f3b0fd49273ac4ab5c2a4ad679dd7f2818e8659). That revision disabled Cargo publication. See the [current registry baseline](backlog.md#release-baseline).
 
-The [sprint checklist](backlog/release-checklist.md) records the current contract and numerical acceptance criteria.
+The [sprint checklist](docs/release-checklist.md) records the current contract and numerical acceptance criteria.
 
 ## ATLAS-HARMONIA-FIXED-RANGE-011 — Fixed relaxation range — 2026-11-06 [patch]
 
