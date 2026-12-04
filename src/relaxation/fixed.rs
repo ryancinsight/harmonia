@@ -6,7 +6,7 @@ use crate::rounding::{sum_error, two_sum};
 
 use super::{
     InvalidRelaxation, Relaxation, RelaxationError, exact_round,
-    slice::{update_pair_slices, update_pair_staged},
+    slice::{copy_pair_slices, update_pair_staged},
 };
 
 const STAGED_ENTRIES: usize = 16;
@@ -62,18 +62,11 @@ where
     ) -> Result<(), RelaxationError> {
         let weight = self.weight;
         if weight == <T as NumericElement>::ONE {
-            return update_pair_slices(
+            return copy_pair_slices::<true, _>(
                 first_current,
                 first_candidate,
                 second_current,
                 second_candidate,
-                |current, candidate| {
-                    if current.is_finite() {
-                        candidate
-                    } else {
-                        current
-                    }
-                },
             );
         }
         let format = Cell::new(None);
