@@ -12,12 +12,12 @@ use super::{CouplingError, WorkspaceError};
 /// borrow disjoint views of its state and interface buffers.
 pub struct PairWorkspace<T> {
     storage: Box<[T]>,
-    first: PartitionDimensions,
-    second: PartitionDimensions,
+    first_state: usize,
+    first: InterfaceDimensions,
+    second: InterfaceDimensions,
 }
 
-struct PartitionDimensions {
-    state: usize,
+struct InterfaceDimensions {
     input: usize,
     output: usize,
 }
@@ -29,27 +29,27 @@ pub(super) struct PartitionBuffers<'a, T> {
     pub(super) transfer: &'a mut [T],
 }
 
-impl PartitionDimensions {
+impl InterfaceDimensions {
     fn storage_len(&self) -> Option<usize> {
-        self.state
-            .checked_add(self.output)?
-            .checked_add(self.input.checked_mul(2)?)
+        self.output.checked_add(self.input.checked_mul(2)?)
     }
 
-    fn split<'a, T>(&self, storage: &'a mut [T]) -> (PartitionBuffers<'a, T>, &'a mut [T]) {
-        let (work, storage) = storage.split_at_mut(self.state);
+    fn split<'a, T>(&self, storage: &'a mut [T]) -> ([&'a mut [T]; 3], &'a mut [T]) {
         let (output, storage) = storage.split_at_mut(self.output);
         let (guess, storage) = storage.split_at_mut(self.input);
         let (transfer, rest) = storage.split_at_mut(self.input);
-        (
-            PartitionBuffers {
-                work,
-                output,
-                guess,
-                transfer,
-            },
-            rest,
-        )
+        ([output, guess, transfer], rest)
+    }
+}
+
+impl<'a, T> PartitionBuffers<'a, T> {
+    fn new(work: &'a mut [T], [output, guess, transfer]: [&'a mut [T]; 3]) -> Self {
+        Self {
+            work,
+            output,
+            guess,
+            transfer,
+        }
     }
 }
 
@@ -61,46 +61,53 @@ where
         clippy::type_complexity,
         reason = "the error preserves both partition-specific failure types"
     )]
-    pub(super) fn validate_for_model<M>(
-        &self,
+    pub(super) fn buffers_for_model<M>(
+        &mut self,
         model: &M,
     ) -> Result<
-        (),
+        [PartitionBuffers<'_, T>; 2],
         CouplingError<T, <M::First as Partition<T>>::Error, <M::Second as Partition<T>>::Error>,
     >
     where
         M: PairModel<T>,
     {
+        let (first_work, rest) = self.storage.split_at_mut(self.first_state);
+        let (first_interface, rest) = self.first.split(rest);
+        // Construction allocates the exact layout. The second state occupies
+        // the remainder, so its length does not need a separate field.
+        let (second_interface, second_work) = self.second.split(rest);
+        let first = PartitionBuffers::new(first_work, first_interface);
+        let second = PartitionBuffers::new(second_work, second_interface);
         for (role, expected, actual) in [
             (
                 "first workspace state",
                 model.first().state_dimension(),
-                self.first.state,
+                first.work.len(),
             ),
             (
                 "second workspace state",
                 model.second().state_dimension(),
-                self.second.state,
+                second.work.len(),
             ),
             (
                 "first workspace input",
                 model.first().input_dimension(),
-                self.first.input,
+                first.guess.len(),
             ),
             (
                 "second workspace input",
                 model.second().input_dimension(),
-                self.second.input,
+                second.guess.len(),
             ),
             (
                 "first workspace output",
                 model.first().output_dimension(),
-                self.first.output,
+                first.output.len(),
             ),
             (
                 "second workspace output",
                 model.second().output_dimension(),
-                self.second.output,
+                second.output.len(),
             ),
         ] {
             validate_dimension(role, expected, actual)?;
@@ -108,15 +115,16 @@ where
         validate_transfer(
             "first-to-second transfer destination",
             model.first_to_second(),
-            self.first.output,
-            self.second.input,
+            first.output.len(),
+            second.transfer.len(),
         )?;
         validate_transfer(
             "second-to-first transfer destination",
             model.second_to_first(),
-            self.second.output,
-            self.first.input,
-        )
+            second.output.len(),
+            first.transfer.len(),
+        )?;
+        Ok([first, second])
     }
 
     /// Allocate and validate storage for `model`.
@@ -166,33 +174,31 @@ where
             });
         }
 
-        let first = PartitionDimensions {
-            state: first_state,
+        let first = InterfaceDimensions {
             input: first_input,
             output: first_output,
         };
-        let second = PartitionDimensions {
-            state: second_state,
+        let second = InterfaceDimensions {
             input: second_input,
             output: second_output,
         };
         let entries = first
             .storage_len()
             .zip(second.storage_len())
-            .and_then(|(first, second)| first.checked_add(second))
+            .and_then(|(first, second)| {
+                first
+                    .checked_add(second)?
+                    .checked_add(first_state)?
+                    .checked_add(second_state)
+            })
             .ok_or(WorkspaceError::CapacityOverflow)?;
         Layout::array::<T>(entries).map_err(|_| WorkspaceError::CapacityOverflow)?;
         Ok(Self {
             storage: vec![<T as NumericElement>::ZERO; entries].into_boxed_slice(),
+            first_state,
             first,
             second,
         })
-    }
-
-    pub(super) fn buffers(&mut self) -> [PartitionBuffers<'_, T>; 2] {
-        let (first, rest) = self.first.split(&mut self.storage);
-        let (second, _) = self.second.split(rest);
-        [first, second]
     }
 }
 
