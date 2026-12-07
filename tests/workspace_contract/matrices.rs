@@ -423,7 +423,8 @@ fn compatible_replication_transfer_solves_the_linear_system() {
     let calls = Rc::new(Cell::new(0));
     let mut first = sized_partition(0.5, &calls);
     first.input = 2;
-    let second = sized_partition(0.25, &calls);
+    let mut second = sized_partition(0.25, &calls);
+    second.state = 3;
     let model = PairComponents::new(
         first,
         second,
@@ -436,7 +437,7 @@ fn compatible_replication_transfer_solves_the_linear_system() {
     let mut pair =
         PartitionedPair::<_, f64, 1, 1>::new(model, workspace).expect("positive subcycles");
     let (mut first_state, mut second_state, mut first_input, mut second_input) =
-        ([1.0], [2.0], [0.0, 0.0], [0.0]);
+        ([1.0], [2.0, -1.0, 5.0], [0.0, 0.0], [0.0]);
     let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
     let report = pair
         .solve_window(
@@ -452,7 +453,9 @@ fn compatible_replication_transfer_solves_the_linear_system() {
         .expect("the contracting system converges");
     assert!(report.iterations > 1);
     assert!((first_state[0] - 20.0 / 3.0).abs() < 1e-9);
-    assert!((second_state[0] - 14.0 / 3.0).abs() < 1e-9);
+    for (actual, expected) in second_state.into_iter().zip([14.0, 5.0, 23.0]) {
+        assert!((actual - expected / 3.0).abs() < 1e-9);
+    }
     assert!(first_input.iter().all(|v| (*v - 14.0 / 3.0).abs() < 1e-9));
     assert!((second_input[0] - 20.0 / 3.0).abs() < 1e-9);
     assert!(calls.get() > 0);

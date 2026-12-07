@@ -133,7 +133,7 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 - priority: verification; milestone: M-baseline
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
 - scope: `backlog/milestones.md`, `docs/release-checklist.md`, `tests/`
-- needs: HARMONIA-BASELINE-STANDING-OWNERS
+- needs: HARMONIA-BASELINE-STANDING-OWNERS, ATLAS-CONFORMANCE-INSTALLED-STATE
 - Outcome and acceptance: each open slot (v0.1.7 to v0.1.9 and the v0.1.10
   qualification) has an exactly named test in `tests/` that fails at the basis
   and passes only after that slot's work; prose or an already-passing command
@@ -141,7 +141,7 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   Atlas lockfile guard checks the registry-only lock in CI. Installed-state
   assertions are Atlas conformance work: `atlas-conformance.py` asserts neither
   `include.path` nor `core.hooksPath` (one-file grep), so text cannot meet them.
-- Evidence: the exact allocation test in M-baseline covers the mixed borrowed and scratch path, including retry. The v0.1.7 downstream checks and complete v0.1.10 receipt remain open.
+- Evidence: the exact allocation test in M-baseline covers the mixed borrowed and scratch path, including retry. The [v0.1.7 provider identity receipt](docs/atlas-v1-handoffs.md#m-baseline-qualification-receipt) includes the consumer guards and their mutation results. The v0.1.10 receipt remains open.
 
 <a id="harmonia-ladder-reached-versions"></a>
 ### HARMONIA-LADDER-REACHED-VERSIONS — Reach planned versions only by release — blocked
@@ -208,7 +208,7 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 - Next step: run the M-contract-proof exits overlay-free, `--release` where the Exit line says so.
 
 <a id="harmonia-baseline-standing-owners"></a>
-### HARMONIA-BASELINE-STANDING-OWNERS — Put each baseline check where it can run — todo
+### HARMONIA-BASELINE-STANDING-OWNERS — Put each baseline check where it can run — done
 
 - basis: 81157c0056dfc499608a1b079e4b5f64652b8581; priority: verification; milestone: M-baseline
 - scope: `backlog.md`, the Ares and CFDrs boards; needs: none
@@ -220,7 +220,7 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   named in the test; each consumer board holds or cites an item for it. Rejects a test asserting a false
   property; a lock-excerpt test; a mutant unnamed or never run; the installed-state edge in prose only; the edge
   added with the installed-state sentence of HARMONIA-LADDER-BASELINE-STANDING deleted.
-- Next step: restate the v0.1.7 slot, then hand the two consumer tests to their boards.
+- Evidence: the [v0.1.7 receipt](docs/atlas-v1-handoffs.md#m-baseline-qualification-receipt) records both default-branch checks. Consumer ownership is recorded in [Ares #123](https://github.com/ryancinsight/ares/pull/123) and [CFDrs #697](https://github.com/ryancinsight/CFDrs/pull/697). The installed-state dependency points to the [Atlas item](https://github.com/ryancinsight/atlas/blob/main/backlog/atlas-conformance-installed-state.md#atlas-conformance-installed-state).
 
 <a id="harmonia-reached-versions-rewrite"></a>
 ### HARMONIA-REACHED-VERSIONS-REWRITE — Make the reached-versions rule decidable — todo

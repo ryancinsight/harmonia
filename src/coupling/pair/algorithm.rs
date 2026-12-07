@@ -114,8 +114,7 @@ where
     where
         O: IterationObserver<T>,
     {
-        self.workspace.validate_for_model(&self.model)?;
-        let mut buffers = self.workspace.buffers();
+        let mut buffers = self.workspace.buffers_for_model(&self.model)?;
         Self::prepare_inputs(
             &mut buffers,
             first_state,

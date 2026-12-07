@@ -151,12 +151,9 @@ The exact source passed the [shared lockfile guard and native CI](https://github
 On arm64 macOS, Rust 1.97.0 passed `cargo metadata --locked --offline
 --format-version 1`, the named release allocation test, and `cargo package
 --locked --offline`. Rust 1.95 passed `cargo check --locked --offline
---no-default-features`. The live `cargo publish --dry-run --locked` stopped
-while updating the index because this environment could not resolve
-`index.crates.io`. The [Validate crate archive workflow](https://github.com/ryancinsight/harmonia/actions/workflows/crate-archive.yml)
-runs the same locked dry run on a GitHub-hosted runner. Use that workflow for
-a candidate whose local environment cannot reach crates.io. It uses read-only
-repository permissions.
+--no-default-features`. The local `cargo publish --dry-run --locked` failed
+to resolve `index.crates.io`. The same command passed on GitHub-hosted
+CI in the [crate archive job](https://github.com/ryancinsight/harmonia/actions/runs/47840064256/job/146701053428).
 
 The locked Harmonia graph contains Aequitas 0.5.0, Athena Core 0.4.0,
 Eunomia 0.12.1 and Horae Time 0.4.0 from crates.io. With default features,
@@ -173,11 +170,16 @@ are `getrandom` and `syn`.
 
 Both consumers lock Harmonia 0.1.5 and agree on the package version,
 registry source and archive checksum for Athena Core, Eunomia and Horae
-Time. The Ares workspace manifest disables Harmonia's default features,
-and CFDrs explicitly requests `std`. A local structural check over the
-three full lockfiles rejected a planted second `athena-core` version from
-the same registry. The consumer-owned guards and independent product
-acceptance still have their own checks.
+Time. Ares disables Harmonia's default features and exercises the
+structural-window path with Athena Core's policy and observer
+([Ares #117](https://github.com/ryancinsight/ares/pull/117)).
+CFDrs requests `std` and uses Harmonia's Aitken policy
+([CFDrs #614](https://github.com/ryancinsight/CFDrs/pull/614)).
+Both consumers now run the shared registry cohort guard on their complete
+lockfiles. Their default-branch jobs confirmed the cohort and rejected a
+planted second `athena-core` version
+([Ares CI](https://github.com/ryancinsight/ares/actions/runs/47858456727/job/146765716115),
+[CFDrs CI](https://github.com/ryancinsight/CFDrs/actions/runs/47860321157/job/146772712862)).
 
 ### Hosted crate publishing
 
@@ -185,10 +187,10 @@ The [release workflow](https://github.com/ryancinsight/harmonia/blob/main/.githu
 handles published GitHub releases at annotated `v<major>.<minor>.<patch>`
 tags. It checks that the tag points to a default-branch commit and matches the
 manifest version. Archive verification and the Atlas locked-registry SemVer
-gate run before the publishing job. Before publishing the selected release,
-register `ryancinsight/harmonia`, workflow `rust-release.yml`, environment
-`crates-io` as a trusted publisher for `harmonia-coupling`. The publishing
-job uses a short-lived registry token.
+gate run before the publishing job. Crates.io has a trusted publisher
+registration for `ryancinsight/harmonia`, workflow `rust-release.yml`,
+environment `crates-io`. The first release through that environment will
+verify the short-lived token exchange and registry upload.
 
 ### Manifest migration
 

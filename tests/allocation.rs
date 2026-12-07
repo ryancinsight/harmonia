@@ -24,6 +24,11 @@ use support::{Dimensions, LastObserver, LinearPartition, Scaffold, solve};
 static ALLOCATOR: CountingAllocator<System> = CountingAllocator::new(System);
 
 #[test]
+fn workspace_metadata_fits_in_seven_machine_words() {
+    assert_eq!(size_of::<PairWorkspace<f64>>(), 7 * size_of::<usize>());
+}
+
+#[test]
 fn workspace_allocates_only_working_states_and_interfaces() {
     let first = Dimensions {
         state: 3,
