@@ -179,6 +179,17 @@ three full lockfiles rejected a planted second `athena-core` version from
 the same registry. The consumer-owned guards and independent product
 acceptance still have their own checks.
 
+### Hosted crate publishing
+
+The [release workflow](https://github.com/ryancinsight/harmonia/blob/main/.github/workflows/rust-release.yml)
+handles published GitHub releases at annotated `v<major>.<minor>.<patch>`
+tags. It checks that the tag points to a default-branch commit and matches the
+manifest version. Archive verification and the Atlas locked-registry SemVer
+gate run before the publishing job. Before publishing the selected release,
+register `ryancinsight/harmonia`, workflow `rust-release.yml`, environment
+`crates-io` as a trusted publisher for `harmonia-coupling`. The publishing
+job uses a short-lived registry token.
+
 ### Manifest migration
 
 Harmonia adopted its 0.1.5 registry manifest in [#113](https://github.com/ryancinsight/harmonia/pull/113). The snippets below record the provider change and intended consumer dependency migrations. Qualify a new provider version when the existing archive differs incompatibly from the source used in a product.
