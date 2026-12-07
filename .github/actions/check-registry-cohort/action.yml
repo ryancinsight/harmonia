@@ -1,0 +1,8 @@
+name: Check Harmonia consumer registry cohort
+description: Enforce a single crates.io identity for Harmonia and its public providers
+runs:
+  using: composite
+  steps:
+    - name: Check the consumer lock and reject a duplicate Athena Core version
+      shell: bash
+      run: python3 "$GITHUB_ACTION_PATH/check.py" Cargo.lock
