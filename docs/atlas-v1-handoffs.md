@@ -152,8 +152,11 @@ On arm64 macOS, Rust 1.97.0 passed `cargo metadata --locked --offline
 --format-version 1`, the named release allocation test, and `cargo package
 --locked --offline`. Rust 1.95 passed `cargo check --locked --offline
 --no-default-features`. The live `cargo publish --dry-run --locked` stopped
-before archive upload because this environment could not resolve
-`index.crates.io`.
+while updating the index because this environment could not resolve
+`index.crates.io`. The [Validate crate archive workflow](https://github.com/ryancinsight/harmonia/actions/workflows/crate-archive.yml)
+runs the same locked dry run on a GitHub-hosted runner. Use that workflow for
+a candidate whose local environment cannot reach crates.io. It uses read-only
+repository permissions.
 
 The locked Harmonia graph contains Aequitas 0.5.0, Athena Core 0.4.0,
 Eunomia 0.12.1 and Horae Time 0.4.0 from crates.io. With default features,

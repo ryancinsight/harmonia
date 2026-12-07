@@ -1,0 +1,34 @@
+name: Validate crate archive
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/crate-archive.yml
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/crate-archive.yml
+      - Cargo.toml
+      - Cargo.lock
+      - rust-toolchain.toml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dry-run:
+    name: crates.io publish dry run
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Validate the locked archive against crates.io
+        run: cargo publish --dry-run --locked --package harmonia-coupling
+      - name: Check the committed lockfile
+        run: git diff --exit-code -- Cargo.lock
