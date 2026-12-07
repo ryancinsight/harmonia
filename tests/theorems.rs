@@ -7,7 +7,7 @@ mod support;
 use core::{convert::Infallible, fmt::Debug};
 use std::{cell::RefCell, rc::Rc};
 
-use athena_core::ConvergencePolicy;
+use athena_core::{ConvergencePolicy, IterationObserver, IterationState};
 use harmonia::{
     AitkenRelaxation, CouplingError, CouplingReport, FixedRelaxation, FullRelaxation,
     IdentityTransfer, PairComponents, PairModel, PairWorkspace, Partition, PartitionedPair,
@@ -199,6 +199,92 @@ fn internal_partition_state_replays_one_fixed_map() {
         [2.5, -0.578_125, -0.578_125, 2.5],
         [5, 8],
     );
+}
+
+#[test]
+fn caller_restored_rejected_window_replays_the_fresh_trace() {
+    #[derive(Default)]
+    struct Trace(Vec<(usize, u64, u64)>);
+
+    impl IterationObserver<f64> for Trace {
+        fn observe(&mut self, state: IterationState<f64>) {
+            self.0.push((
+                state.iteration,
+                state.residual_norm.to_bits(),
+                state.threshold.to_bits(),
+            ));
+        }
+    }
+
+    let make_pair = || -> CountingPair {
+        PartitionedPair::for_model(PairComponents::new(
+            CountingPartition {
+                source: 0.5,
+                gain: 0.0,
+                steps: 3,
+            },
+            CountingPartition {
+                source: -0.25,
+                gain: 0.125,
+                steps: 6,
+            },
+            IdentityTransfer,
+            IdentityTransfer,
+            FullRelaxation,
+        ))
+        .expect("valid pair dimensions")
+    };
+    let solve = |pair: &mut CountingPair,
+                 [first, second, first_input, second_input]: &mut WindowValues,
+                 policy: &ConvergencePolicy<f64>,
+                 trace: &mut Trace| {
+        pair.solve_window(
+            instant(),
+            window(0.5),
+            first,
+            second,
+            first_input,
+            second_input,
+            policy,
+            trace,
+        )
+    };
+
+    let mut pair = make_pair();
+    let initial = [[0.25], [-0.5], [-0.0], [0.0]];
+    let mut retry = initial;
+    let first_checkpoint = pair.model().first().checkpoint();
+    let second_checkpoint = pair.model().second().checkpoint();
+    let reject_policy = ConvergencePolicy::new(0.0, 0.0, 1).expect("valid rejection budget");
+    let mut rejected_trace = Trace::default();
+    assert!(matches!(
+        solve(&mut pair, &mut retry, &reject_policy, &mut rejected_trace),
+        Err(CouplingError::NotConverged { iterations: 1, .. })
+    ));
+    assert_exact_values(retry.map(|slice| slice[0]), initial.map(|slice| slice[0]));
+    assert_eq!(pair.model().first().steps, first_checkpoint + 1);
+    assert_eq!(pair.model().second().steps, second_checkpoint + 1);
+
+    pair.model_mut().first_mut().restore(&first_checkpoint);
+    pair.model_mut().second_mut().restore(&second_checkpoint);
+    let accept_policy = ConvergencePolicy::new(0.0, 0.0, 8).expect("valid retry budget");
+    let (mut retry_trace, mut fresh_trace) = (Trace::default(), Trace::default());
+    let mut fresh = initial;
+    let retried = solve(&mut pair, &mut retry, &accept_policy, &mut retry_trace)
+        .expect("the restored pair converges");
+    let reference = solve(
+        &mut make_pair(),
+        &mut fresh,
+        &accept_policy,
+        &mut fresh_trace,
+    )
+    .expect("the fresh pair converges");
+
+    assert_eq!(retried, reference);
+    assert_eq!(rejected_trace.0.len(), 1);
+    assert_eq!(rejected_trace.0, fresh_trace.0[..1]);
+    assert_eq!(retry_trace.0, fresh_trace.0);
+    assert_exact_values(retry.map(|slice| slice[0]), fresh.map(|slice| slice[0]));
 }
 
 #[test]

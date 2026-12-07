@@ -48,9 +48,9 @@ documentation. A partition's state and interface arrive as `&mut [T]` and
 - the `Partition<T>` contract and the typed `Substep<T>` handed to each advance;
 - the transactional two-partition Jacobi fixed-point loop, `PartitionedPair`,
   and its all-or-nothing commit;
-- the `Transfer<T>` contract and its `IdentityTransfer` and
-  `IndexTransfer<SOURCE>` policies, returning `Cow<'a, [T]>` so a transfer
-  borrows rather than allocates;
+- the `Transfer<T>` contract and its `IdentityTransfer`,
+  `IndexTransfer<SOURCE>`, and `RangeTransfer<START, LENGTH>` policies,
+  returning `Cow<'a, [T]>` to preserve source and scratch borrows;
 - the `Relaxation<T>` contract and the `FullRelaxation`, `FixedRelaxation<T>`,
   and `AitkenRelaxation<T>` policies of Chapter 2;
 - `PairWorkspace`, which allocates once and validates every dimension against
@@ -90,6 +90,17 @@ any two partitions that can be advanced and can export an interface — and pays
 for that with a caller-implemented trait and with the relaxation policy having
 no information about where the bad eigenvalue comes from.
 
+## Contiguous interface selection
+
+Use `RangeTransfer<START, LENGTH>` when a receiver consumes a contiguous
+region of a larger export. Both parameters are known at compile time.
+The transfer borrows the selected source entries without copying them. The
+workspace reserves scratch only for policies that require it. Replacing a
+borrow-only policy with a scratch-backed one requires a workspace with
+enough capacity, even when source and destination dimensions match.
+The [three-to-two fixture](https://github.com/ryancinsight/harmonia/blob/main/tests/workspace_contract/matrices.rs)
+checks the coupled solution against its analytical fixed point.
+
 ## Static composition
 
 `PairModel<T>` bundles the five constituents — two partitions, two directed
@@ -118,7 +129,7 @@ configuration, fixed for the duration of a run.
 `PairWorkspace::for_model` performs every allocation required by the coupling
 workspace. It reads the six dimensions from the two partitions, rejects any
 that is zero, checks each directed transfer's destination dimension against the
-receiving partition's input, and checks that all eight buffers fit in one
+receiving partition's input, and checks that its required buffers fit in one
 backing slice. The solver borrows disjoint views into that allocation. Each
 iteration starts from the caller's original state slices and uses transfer
 results directly from their returned storage. The caller's four slices are

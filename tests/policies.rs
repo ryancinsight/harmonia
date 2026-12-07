@@ -7,8 +7,8 @@ use std::borrow::Cow;
 
 use harmonia::{
     FixedRelaxation, FullRelaxation, IdentityTransfer, IndexTransfer, InvalidRelaxation,
-    PairComponents, PairWorkspace, PartitionedPair, Relaxation, RelaxationError, Transfer,
-    TransferError, WorkspaceError,
+    PairComponents, PairWorkspace, PartitionedPair, RangeTransfer, Relaxation, RelaxationError,
+    Transfer, TransferError, WorkspaceError,
 };
 
 use athena_core::ConvergencePolicy;
@@ -71,9 +71,67 @@ fn const_index_transfer_reports_exact_boundary() {
 }
 
 #[test]
+fn range_transfer_borrows_the_source_without_touching_scratch() {
+    let source = [3_u32, 5, 8, 13];
+    let mut scratch = [99; 2];
+
+    let result = RangeTransfer::<1, 2>
+        .transfer(&source, &mut scratch)
+        .expect("the requested region is present");
+
+    assert!(matches!(result, Cow::Borrowed(_)));
+    assert_eq!(result.as_ptr(), source[1..].as_ptr());
+    assert_eq!(result.as_ref(), &[5, 8]);
+    assert_eq!(scratch, [99; 2]);
+
+    let result = RangeTransfer::<1, 2>
+        .transfer(&source, &mut [])
+        .expect("a borrowed range needs no scratch");
+    assert_eq!(result.as_ptr(), source[1..].as_ptr());
+    assert_eq!(result.as_ref(), &[5, 8]);
+}
+
+#[test]
+fn range_transfer_validates_dimensions_and_extreme_indices() {
+    let source = [3_u32, 5, 8, 13];
+    let mut scratch = [99; 2];
+    assert_eq!(
+        RangeTransfer::<{ usize::MAX }, 2>.transfer(&source, &mut scratch[..1]),
+        Err(TransferError::Dimension {
+            expected: 2,
+            actual: 1
+        })
+    );
+    assert_eq!(
+        RangeTransfer::<{ usize::MAX }, 2>.transfer(&source, &mut scratch),
+        Err(TransferError::SourceRange {
+            start: usize::MAX,
+            length: 2,
+            source_dimension: 4,
+        })
+    );
+    assert_eq!(
+        RangeTransfer::<3, 2>.transfer(&source, &mut scratch),
+        Err(TransferError::SourceRange {
+            start: 3,
+            length: 2,
+            source_dimension: 4,
+        })
+    );
+    assert!(
+        RangeTransfer::<4, 0>
+            .transfer(&source, &mut [])
+            .expect("an empty suffix is valid")
+            .is_empty()
+    );
+    assert_eq!(scratch, [99; 2]);
+}
+
+#[test]
 fn static_policies_have_zero_runtime_footprint() {
     assert_eq!(size_of::<IdentityTransfer>(), 0);
     assert_eq!(size_of::<IndexTransfer<7>>(), 0);
+    assert_eq!(size_of::<RangeTransfer<7, 3>>(), 0);
     assert_eq!(size_of::<FullRelaxation>(), 0);
 }
 

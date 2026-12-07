@@ -1,6 +1,6 @@
 use alloc::borrow::Cow;
 
-use super::{Transfer, TransferError};
+use super::{Transfer, TransferError, validate_scratch};
 
 /// Zero-sized identity transfer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -21,12 +21,7 @@ where
         source: &'a [T],
         scratch: &'a mut [T],
     ) -> Result<Cow<'a, [T]>, TransferError> {
-        if scratch.len() != source.len() {
-            return Err(TransferError::Dimension {
-                expected: source.len(),
-                actual: scratch.len(),
-            });
-        }
+        validate_scratch(source.len(), scratch.len())?;
         Ok(Cow::Borrowed(source))
     }
 }

@@ -60,7 +60,9 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   weighted conservation for a test-only conservative map with a
   tolerance derived from the floating-point operations before running the test. An arbitrary
   index map has no general conservation guarantee.
-- Depends on: qualified baseline. Target sprints 0.2.0–0.2.2.
+- Candidate 0.2.0 verifies a three-to-two contiguous transfer against exact
+  fixed-point values. The conservative-map and boundary matrix checks remain
+  in sprints 0.2.1–0.2.2.
 
 <a id="atlas-harmonia-errpaths-003"></a>
 ### ATLAS-HARMONIA-ERRPATHS-003 — Complete the public failure and replay ledger — todo
@@ -73,7 +75,9 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   to a checkpoint-based reference. A partition may retain the last attempted
   internal evaluation on return, so consumer rollback tests must exercise
   the consumer's own restoration contract.
-- Depends on: qualified baseline. Target sprints 0.2.0 and 0.2.3–0.2.5.
+- Candidate 0.2.0 checks bitwise rejection and compares a consumer-restored
+  retry to a fresh solve, including the full residual trace. Complete the
+  failure matrix in sprints 0.2.3–0.2.5.
 
 <a id="atlas-harmonia-consume-005"></a>
 ### ATLAS-HARMONIA-CONSUME-005 — Qualify Ares and CFDrs separately for F15 — todo
