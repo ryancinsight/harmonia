@@ -93,6 +93,11 @@ impl<T: RealField> ScaledNorm<T> {
                 .add(<T as NumericElement>::ONE, <T as NumericElement>::ZERO);
             return;
         }
+        // The compensated sum is already normalized. A zero adds neither
+        // a squared magnitude nor a rounding residual.
+        if magnitude == <T as NumericElement>::ZERO {
+            return;
+        }
         let ratio = magnitude / self.scale;
         let ratio_error = (-ratio).scalar_fmadd(self.scale, magnitude) / self.scale;
         let square = ratio * ratio;
@@ -141,7 +146,7 @@ impl<T: RealField> CompensatedSum<T> {
 
 #[cfg(test)]
 mod tests {
-    use super::pair_metrics;
+    use super::{ScaledNorm, pair_metrics};
 
     #[test]
     fn zero_candidate_retains_a_subnormal_defect_across_uneven_interfaces() {
@@ -155,6 +160,26 @@ mod tests {
         assert_eq!(
             norms.map(|(defect, candidate)| (defect.to_bits(), candidate.to_bits())),
             Some((13, 0)),
+        );
+    }
+
+    #[test]
+    fn sparse_terms_preserve_the_compensated_tail() {
+        let mut sparse = ScaledNorm::new(1.0_f64);
+        let mut reference = ScaledNorm::new(1.0_f64);
+        for magnitude in [1.0, 2.0_f64.powi(-30), 0.3, f64::from_bits(1), 0.7] {
+            sparse.add(magnitude);
+            reference.add(magnitude);
+            for zero in [0.0_f64, -0.0] {
+                sparse.add(zero.abs());
+                reference.sum.add(0.0, 0.0);
+                assert_eq!(sparse.sum.high.to_bits(), reference.sum.high.to_bits());
+                assert_eq!(sparse.sum.low.to_bits(), reference.sum.low.to_bits());
+            }
+        }
+        assert_eq!(
+            sparse.finish().map(f64::to_bits),
+            reference.finish().map(f64::to_bits)
         );
     }
 

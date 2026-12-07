@@ -142,6 +142,40 @@ deallocations during reuse, including rejection and retry. The runtime
 evidence applies to the synthetic fixture. Ares and CFDrs product benchmarks
 remain part of their independent handoffs.
 
+### M-baseline qualification receipt
+
+The `0.1.10` qualification slot was checked against Harmonia package
+`0.1.9` at
+[`3391275e`](https://github.com/ryancinsight/harmonia/commit/3391275e573671a0a4c3e4feac1bdca34b01b7dc).
+The exact source passed the [shared lockfile guard and native CI](https://github.com/ryancinsight/harmonia/actions/runs/47393963969).
+On arm64 macOS, Rust 1.97.0 passed `cargo metadata --locked --offline
+--format-version 1`, the named release allocation test, and `cargo package
+--locked --offline`. Rust 1.95 passed `cargo check --locked --offline
+--no-default-features`. The live `cargo publish --dry-run --locked` stopped
+before archive upload because this environment could not resolve
+`index.crates.io`.
+
+The locked Harmonia graph contains Aequitas 0.5.0, Athena Core 0.4.0,
+Eunomia 0.12.1 and Horae Time 0.4.0 from crates.io. With default features,
+the resolved features on Aequitas, Eunomia and Horae Time are `std`.
+Athena Core and the development allocator Mnemosyne Memory 0.10.2 have no
+resolved features. The only duplicate versions reported by `cargo tree -d`
+are `getrandom` and `syn`.
+
+| Exact default-branch lock | SHA-256 |
+| --- | --- |
+| [Harmonia `3391275e`](https://github.com/ryancinsight/harmonia/blob/3391275e573671a0a4c3e4feac1bdca34b01b7dc/Cargo.lock) | `0f15568338d5407a6fd2dabea14b35fee6191945fb8a64792552ea51509fe6ce` |
+| [Ares `95a40a18`](https://github.com/ryancinsight/ares/blob/95a40a180391221a06f0d8193d84f96521eb2bf8/Cargo.lock) | `b77f73ee66a3374fc2eb01bf5154b1230146baae225938d0eace809e15f70859` |
+| [CFDrs `96095356`](https://github.com/ryancinsight/CFDrs/blob/9609535671723d520a30783771c71cce6b1a056e/Cargo.lock) | `c5f09dc627e6c410ecdeffee1f3a0d30e678f7d0d2b9767a83825451a19f59b7` |
+
+Both consumers lock Harmonia 0.1.5 and agree on the package version,
+registry source and archive checksum for Athena Core, Eunomia and Horae
+Time. The Ares workspace manifest disables Harmonia's default features,
+and CFDrs explicitly requests `std`. A local structural check over the
+three full lockfiles rejected a planted second `athena-core` version from
+the same registry. The consumer-owned guards and independent product
+acceptance still have their own checks.
+
 ### Manifest migration
 
 Harmonia adopted its 0.1.5 registry manifest in [#113](https://github.com/ryancinsight/harmonia/pull/113). The snippets below record the provider change and intended consumer dependency migrations. Qualify a new provider version when the existing archive differs incompatibly from the source used in a product.
