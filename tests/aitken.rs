@@ -158,6 +158,49 @@ fn rejected_growth_preserves_accepted_history_for_the_original_shape() {
 }
 
 #[test]
+fn repartitioning_equal_length_history_restarts_only_after_acceptance() {
+    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
+        .expect("invariant: valid Aitken configuration");
+    let mut first = [0.0];
+    let mut second = [0.0, 0.0];
+    policy
+        .update_pair(&mut first, &[1.0], &mut second, &[2.0, 4.0])
+        .expect("initialize history for the original shape");
+    let mut moved_first = [1.0, 2.0];
+    let mut moved_second = [4.0];
+
+    assert_eq!(
+        policy.update_pair(
+            &mut moved_first,
+            &[0.5, 1.0],
+            &mut moved_second,
+            &[f64::NAN]
+        ),
+        Err(RelaxationError::NonFinite { index: 2 })
+    );
+    assert_eq!(
+        moved_first.map(f64::to_bits),
+        [1.0_f64, 2.0].map(f64::to_bits)
+    );
+    assert_eq!(moved_second.map(f64::to_bits), [4.0_f64.to_bits()]);
+    policy
+        .update_pair(&mut first, &[0.5], &mut second, &[1.0, 2.0])
+        .expect("rejection preserves the accepted shape and history");
+    assert_close(first[0], 2.0 / 3.0);
+    assert_close(second[0], 4.0 / 3.0);
+    assert_close(second[1], 8.0 / 3.0);
+
+    policy
+        .update_pair(&mut moved_first, &[0.5, 1.0], &mut moved_second, &[2.0])
+        .expect("a different boundary starts with unit relaxation");
+    assert_eq!(
+        moved_first.map(f64::to_bits),
+        [0.5_f64, 1.0].map(f64::to_bits)
+    );
+    assert_eq!(moved_second.map(f64::to_bits), [2.0_f64.to_bits()]);
+}
+
+#[test]
 fn aitken_reports_pair_dimensions_without_mutating_state() {
     let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
         .expect("invariant: valid Aitken configuration");

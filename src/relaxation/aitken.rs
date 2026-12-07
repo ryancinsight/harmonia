@@ -11,12 +11,13 @@ use super::{InvalidAitkenRelaxation, Relaxation, RelaxationError, slice::validat
 /// updates use the Irons--Tuck componentwise secant estimate
 /// \(\omega_i=-\omega_{i,k-1}r_{i,k-1}/(r_{i,k}-r_{i,k-1})\), retaining the
 /// previous factor when the residual difference is within the configured
-/// tolerance. Every factor is clamped to the configured interval.
+/// tolerance. Every factor is clamped to the configured interval. Changing
+/// either interface length starts fresh history on the next accepted update.
 #[derive(Clone, Debug)]
 pub struct AitkenRelaxation<T> {
     parameters: Parameters<T>,
     components: Vec<Slot<T>>,
-    has_history: bool,
+    history_first_len: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -81,7 +82,7 @@ where
                 residual_tolerance,
             },
             components: Vec::new(),
-            has_history: false,
+            history_first_len: None,
         })
     }
 
@@ -139,38 +140,30 @@ impl<T: RealField> Parameters<T> {
     }
 }
 
-fn update_pair_slices<T: RealField>(
-    [(first, first_candidate), (second, second_candidate)]: [(&mut [T], &[T]); 2],
-    slots: &mut [Slot<T>],
-    stage: impl Fn(&mut Slot<T>, T) -> Option<T>,
-    factor_for: impl Fn(&Slot<T>) -> T,
+fn prepare_pair<T: RealField, S>(
+    [(first, first_candidate), (second, second_candidate)]: &[(&mut [T], &[T]); 2],
+    [first_stage, second_stage]: [impl Iterator<Item = S>; 2],
+    factor_for: impl Fn(S, T) -> Option<T>,
 ) -> Result<(), RelaxationError> {
-    let second_offset = first.len();
-    let (first_slots, second_slots) = slots.split_at_mut(second_offset);
-    prepare_slice(first, first_candidate, first_slots, 0, &stage)?;
+    prepare_slice(first, first_candidate, first_stage, 0, &factor_for)?;
     prepare_slice(
         second,
         second_candidate,
-        second_slots,
-        second_offset,
-        &stage,
-    )?;
-
-    // Recomputing each residual during commit avoids storing a second one.
-    apply_slice(first, first_candidate, first_slots, &factor_for);
-    apply_slice(second, second_candidate, second_slots, &factor_for);
-    Ok(())
+        second_stage,
+        first.len(),
+        &factor_for,
+    )
 }
 
-fn prepare_slice<T: RealField>(
+fn prepare_slice<T: RealField, S>(
     current: &[T],
     candidate: &[T],
-    slots: &mut [Slot<T>],
+    stage: impl Iterator<Item = S>,
     offset: usize,
-    factor_for: &impl Fn(&mut Slot<T>, T) -> Option<T>,
+    factor_for: &impl Fn(S, T) -> Option<T>,
 ) -> Result<(), RelaxationError> {
-    for (index, ((&current, &candidate), slot)) in
-        current.iter().zip(candidate).zip(slots).enumerate()
+    for (index, ((&current, &candidate), staged)) in
+        current.iter().zip(candidate).zip(stage).enumerate()
     {
         let error = RelaxationError::NonFinite {
             index: offset + index,
@@ -182,12 +175,22 @@ fn prepare_slice<T: RealField>(
         if !residual.is_finite() {
             return Err(error);
         }
-        let factor = factor_for(slot, residual).ok_or(error)?;
+        let factor = factor_for(staged, residual).ok_or(error)?;
         if !factor.scalar_fmadd(residual, current).is_finite() {
             return Err(error);
         }
     }
     Ok(())
+}
+
+fn apply_pair<T: RealField>(
+    [(first, first_candidate), (second, second_candidate)]: [(&mut [T], &[T]); 2],
+    [first_slots, second_slots]: [&mut [Slot<T>]; 2],
+    factor_for: impl Fn(&Slot<T>) -> T,
+) {
+    // Recomputing each residual during commit avoids storing a second one.
+    apply_slice(first, first_candidate, first_slots, &factor_for);
+    apply_slice(second, second_candidate, second_slots, &factor_for);
 }
 
 fn apply_slice<T: RealField>(
@@ -241,7 +244,7 @@ where
     T: RealField,
 {
     fn begin_window(&mut self) {
-        self.has_history = false;
+        self.history_first_len = None;
     }
 
     fn update_pair(
@@ -256,8 +259,32 @@ where
 
         let first_len = first_current.len();
         let total_len = first_len + second_current.len();
-        let previous_len = self.components.len();
-        if total_len > previous_len {
+        let pair = [
+            (first_current, first_candidate),
+            (second_current, second_candidate),
+        ];
+        let parameters = self.parameters;
+        if self.history_first_len == Some(first_len) && self.components.len() == total_len {
+            let (first_slots, second_slots) = self.components.split_at_mut(first_len);
+            prepare_pair(
+                &pair,
+                [first_slots.iter_mut(), second_slots.iter_mut()],
+                |slot, residual| {
+                    let factor = parameters.factor_for(slot.accepted, residual)?;
+                    slot.next_factor = factor;
+                    Some(factor)
+                },
+            )?;
+            apply_pair(pair, [first_slots, second_slots], |slot| slot.next_factor);
+        } else {
+            let initial_factor = parameters.clamp_factor(<T as NumericElement>::ONE);
+            // The first factor is constant across the pair. Validate both
+            // interfaces before reserving or reusing any history slots.
+            prepare_pair(
+                &pair,
+                [core::iter::repeat(()), core::iter::repeat(())],
+                |(), _| Some(initial_factor),
+            )?;
             let zero = <T as NumericElement>::ZERO;
             self.components.resize(
                 total_len,
@@ -269,42 +296,10 @@ where
                     next_factor: zero,
                 },
             );
+            let (first_slots, second_slots) = self.components.split_at_mut(first_len);
+            apply_pair(pair, [first_slots, second_slots], |_| initial_factor);
         }
-        let active = &mut self.components[..total_len];
-        let parameters = self.parameters;
-        let prepared = if self.has_history && previous_len == total_len {
-            update_pair_slices(
-                [
-                    (first_current, first_candidate),
-                    (second_current, second_candidate),
-                ],
-                active,
-                |slot, residual| {
-                    let factor = parameters.factor_for(slot.accepted, residual)?;
-                    slot.next_factor = factor;
-                    Some(factor)
-                },
-                |slot| slot.next_factor,
-            )
-        } else {
-            let initial_factor = parameters.clamp_factor(<T as NumericElement>::ONE);
-            update_pair_slices(
-                [
-                    (first_current, first_candidate),
-                    (second_current, second_candidate),
-                ],
-                active,
-                |_, _| Some(initial_factor),
-                |_| initial_factor,
-            )
-        };
-        if let Err(error) = prepared {
-            self.components.truncate(previous_len);
-            return Err(error);
-        }
-
-        self.components.truncate(total_len);
-        self.has_history = true;
+        self.history_first_len = Some(first_len);
         Ok(())
     }
 }
@@ -356,7 +351,7 @@ mod tests {
             accepted: previous,
             next_factor: zero,
         });
-        policy.has_history = true;
+        policy.history_first_len = Some(1);
         let mut current = [zero];
         let mut other = [];
         // -MAX * 1 / (1/2 - 1) is genuinely out of range. Failure must

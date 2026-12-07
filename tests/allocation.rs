@@ -207,3 +207,25 @@ fn aitken_uses_one_compact_allocation_and_reuses_it_after_rejection() {
     assert_eq!(rejected, Err(RelaxationError::NonFinite { index: 12 }));
     assert_eq!(reuse, AllocationDelta::default());
 }
+
+#[test]
+fn rejected_aitken_growth_does_not_allocate_history() {
+    use harmonia::{AitkenRelaxation, RelaxationError};
+
+    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1e-12).expect("valid bounds");
+    let mut first = [0.0; 16];
+    let mut second = [0.0];
+    let mut invalid_candidate = vec![2.0; 4_096];
+    invalid_candidate[4_095] = f64::NAN;
+    let mut expanded = vec![0.0; 4_096];
+    policy
+        .update_pair(&mut first, &[1.0; 16], &mut second, &[2.0])
+        .expect("establish accepted history");
+
+    let (rejected, delta) =
+        measure(|| policy.update_pair(&mut first, &[0.5; 16], &mut expanded, &invalid_candidate));
+    assert_eq!(rejected, Err(RelaxationError::NonFinite { index: 4_111 }));
+    assert_eq!(delta, AllocationDelta::default());
+    assert_eq!(first.map(f64::to_bits), [1.0_f64.to_bits(); 16]);
+    assert!(expanded.iter().all(|value| value.to_bits() == 0));
+}
