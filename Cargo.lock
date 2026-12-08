@@ -189,6 +189,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gaia-cartesian"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d42d4efd4dc3f322247d9e04767fb4ef5cbb9ba8949ea092d98feeb97bd37b31"
+dependencies = [
+ "aequitas",
+ "eunomia",
+]
+
+[[package]]
 name = "getrandom"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -224,6 +234,7 @@ dependencies = [
  "aequitas",
  "athena-core",
  "eunomia",
+ "gaia-cartesian",
  "horae-time",
  "mnemosyne-memory",
  "proptest",
