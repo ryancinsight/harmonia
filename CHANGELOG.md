@@ -2,6 +2,24 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.2.0 — Unreleased
+
+### Changed
+
+- [major] Move to Eunomia 0.13 for scalar traits. `RealField` and
+  `NumericElement` bound Harmonia's public relaxation, metric, field and
+  pair APIs, so callers must use Eunomia 0.13 too. Harmonia uses only real
+  floating-point scalars, so Eunomia's integer division, signed `abs`,
+  `Complex` and `UnitScalar` changes do not reach its results.
+- [major] Move to Aequitas 0.11, Horae Time 0.6 and Athena Core 0.5. Their
+  lengths, times, instants, step sizes and convergence policies appear in
+  Harmonia's public API, so callers move these providers together.
+- Move the private grid-frame validation to Gaia Cartesian 0.3 and the
+  development allocator to Mnemosyne Memory 0.11. The locked graph resolves
+  one copy each of Eunomia, Aequitas, Athena Core, Horae Time, Gaia
+  Cartesian and Mnemosyne Memory. Harmonia's source and tests are unchanged,
+  and the `coupled_decay` example prints the same result.
+
 ## 0.1.9
 
 ### Changed
