@@ -10,10 +10,10 @@ default-branch revision and applicable archives.
 Run the [common candidate checks](../docs/release-checklist.md#common-candidate-checks)
 alongside each milestone's targeted exit tests.
 
-<a id="M-baseline"></a> **M-baseline** (0.1.10) needs: 0.1.5 registry baseline
-- Exit: Atlas's shared lockfile guard verifies resolution outside the overlay. Run `cargo test --locked --release --all-features --test allocation repeated_window_solves_allocate_nothing_after_workspace_construction -- --exact`. Record archive checksum, source SHA and Git migration diff. Complete the baseline patch checklist through its v0.1.10 qualification slot before entering 0.2.x.
+<a id="M-baseline"></a> **M-baseline** (0.2.1) needs: 0.1.5 registry baseline
+- Exit: Atlas's shared lockfile guard verifies resolution outside the overlay. Run `cargo test --locked --release --all-features --test allocation repeated_window_solves_allocate_nothing_after_workspace_construction -- --exact`. Record archive checksum, source SHA and Git migration diff. Complete the baseline patch checklist through its v0.2.1 qualification slot before starting contract qualification.
 
-<a id="M-contract-proof"></a> **M-contract-proof** (0.2.0) needs: M-baseline
+<a id="M-contract-proof"></a> **M-contract-proof** (0.2.2) needs: M-baseline
 - Exit: `cargo test --locked --all-features --test workspace_contract matrices::compatible_replication_transfer_solves_the_linear_system -- --exact` and `cargo test --locked --all-features --test theorems error_paths::partition_failures_are_transactional_and_typed_by_partition -- --exact` pass. Close the independent transfer and transaction/replay proof. Complete the contract patch checklist before entering 0.3.x.
 
 <a id="M-consumer-validation"></a> **M-consumer-validation** (0.3.0) needs: M-contract-proof
