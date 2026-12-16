@@ -6,12 +6,15 @@ All notable changes to Harmonia are documented in this file.
 
 ### Changed
 
+- [patch] Return Horae's `NoProgress` before a partition callback when a
+  positive substep rounds back to its starting instant.
+
 - [major] Move to Eunomia 0.13 for scalar traits. `RealField` and
   `NumericElement` bound Harmonia's public relaxation, metric, field and
   pair APIs, so callers must use Eunomia 0.13 too. Harmonia uses only real
   floating-point scalars, so Eunomia's integer division, signed `abs`,
   `Complex` and `UnitScalar` changes do not reach its results.
-- [major] Move to Aequitas 0.11, Horae Time 0.6 and Athena Core 0.5. Their
+- [major] Move to Aequitas 0.11, Horae Time 0.7 and Athena Core 0.5. Their
   lengths, times, instants, step sizes and convergence policies appear in
   Harmonia's public API, so callers move these providers together.
 - Move the private grid-frame validation to Gaia Cartesian 0.3 and the

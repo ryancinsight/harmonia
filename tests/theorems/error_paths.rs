@@ -325,5 +325,18 @@ fn single_step_rejects_a_window_rounded_away_at_its_start() {
     let mut pair = constant_pair(IdentityTransfer, IdentityTransfer, FullRelaxation);
     let start = Instant::new(Time::from_base(1.0)).expect("finite instant");
     let error = Caller::nominal().rejection(&mut pair, start, window(0.5 * f64::EPSILON), 2);
-    assert_eq!(error, CouplingError::Time(TimeError::NonPositiveStep));
+    assert_eq!(error, CouplingError::Time(TimeError::NoProgress));
+}
+
+#[test]
+fn absorbed_child_stops_before_the_first_partition_callback() {
+    let failing = Faulty {
+        advance_failure: Some(0),
+        export_failure: false,
+    };
+    let mut pair = faulty_pair::<2, 1>(failing, Faulty::HEALTHY);
+    let start = Instant::new(Time::from_base(1.0)).expect("finite instant");
+    // The full window reaches the next float but its first half rounds to start.
+    let error = Caller::nominal().rejection(&mut pair, start, window(f64::EPSILON), 2);
+    assert_eq!(error, CouplingError::Time(TimeError::NoProgress));
 }
