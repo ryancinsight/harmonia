@@ -31,10 +31,10 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         let last = endpoint
             .duration_since(cursor)
             .map_err(WindowStepError::Time)?;
-        Self::advance_final(partition, cursor, last, state, input)?;
-        // Validate the final advance after its callback. Replay uses the same
+        // Validate the clock before the callback. Replay uses the same
         // cursor and size, so it can reuse this successful check.
         cursor.advance(last).map_err(WindowStepError::Time)?;
+        Self::advance_final(partition, cursor, last, state, input)?;
         Ok(Self { child, last })
     }
 
@@ -58,10 +58,11 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         input: &[T],
     ) -> Result<Instant<T>, WindowStepError<P::Error>> {
         for index in 0..SUBSTEPS.saturating_sub(1) {
+            let next = cursor.advance(child).map_err(WindowStepError::Time)?;
             partition
                 .advance(Substep::new(cursor, child, index, SUBSTEPS), state, input)
                 .map_err(WindowStepError::Partition)?;
-            cursor = cursor.advance(child).map_err(WindowStepError::Time)?;
+            cursor = next;
         }
         Ok(cursor)
     }
