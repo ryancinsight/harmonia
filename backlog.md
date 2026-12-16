@@ -60,7 +60,7 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   weighted conservation for a test-only conservative map with a
   tolerance derived from the floating-point operations before running the test. An arbitrary
   index map has no general conservation guarantee.
-- Depends on: qualified baseline. Target sprints 0.2.0–0.2.2.
+- Depends on: qualified baseline. Target sprints 0.2.2–0.2.4.
 
 <a id="atlas-harmonia-errpaths-003"></a>
 ### ATLAS-HARMONIA-ERRPATHS-003 — Complete the public failure and replay ledger — todo
@@ -73,7 +73,7 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   to a checkpoint-based reference. A partition may retain the last attempted
   internal evaluation on return, so consumer rollback tests must exercise
   the consumer's own restoration contract.
-- Depends on: qualified baseline. Target sprints 0.2.0 and 0.2.3–0.2.5.
+- Depends on: qualified baseline. Target sprints 0.2.2 and 0.2.5–0.2.7.
 
 <a id="atlas-harmonia-consume-005"></a>
 ### ATLAS-HARMONIA-CONSUME-005 — Qualify Ares and CFDrs separately for F15 — todo
@@ -134,14 +134,14 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
 - basis: 45b4a4c241d573e8944fc59eff7a6560fdd1f132
 - scope: `backlog/milestones.md`, `docs/release-checklist.md`, `tests/`
 - needs: HARMONIA-BASELINE-STANDING-OWNERS, ATLAS-CONFORMANCE-INSTALLED-STATE
-- Outcome and acceptance: each open slot (v0.1.7 to v0.1.9 and the v0.1.10
+- Outcome and acceptance: each open slot (v0.1.7 to v0.1.9 and the v0.2.1
   qualification) has an exactly named test in `tests/` that fails at the basis
   and passes only after that slot's work; prose or an already-passing command
   does not count. The target for `member_lockfile_copies` is 0. The shared
   Atlas lockfile guard checks the registry-only lock in CI. Installed-state
   assertions are Atlas conformance work: `atlas-conformance.py` asserts neither
   `include.path` nor `core.hooksPath` (one-file grep), so text cannot meet them.
-- Evidence: the exact allocation test in M-baseline covers the mixed borrowed and scratch path, including retry. The [v0.1.7 provider identity receipt](docs/atlas-v1-handoffs.md#m-baseline-qualification-receipt) includes the consumer guards and their mutation results. The v0.1.10 receipt remains open.
+- Evidence: the exact allocation test in M-baseline covers the mixed borrowed and scratch path, including retry. The [v0.1.7 provider identity receipt](docs/atlas-v1-handoffs.md#m-baseline-qualification-receipt) includes the consumer guards and their mutation results. The v0.2.1 receipt remains open.
 
 <a id="harmonia-ladder-reached-versions"></a>
 ### HARMONIA-LADDER-REACHED-VERSIONS — Reach planned versions only by release — blocked
@@ -155,8 +155,8 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   planned versions to absorb a raise, and any commit, a release included, that deletes a block whose exits do
   not pass at a fetched default commit. Accepts the closing sweep that deletes a block once its exits pass, then
   a release at that version; and, after a release the user authorizes past an open block, a ladder rewrite above
-  the new manifest under a judge verdict. The derived next patch (0.1.10, absent a SemVer break) is M-baseline's
-  planned version, so no release can happen before M-baseline closes or the ladder is rewritten.
+  the authorized version under a judge verdict. Verify the 0.2.0 candidate against the release record
+  separately from the open 0.2.1 baseline checks.
 - Next step: apply at the closing sweep or the authorized release.
 
 <a id="harmonia-unreleased-source-versions"></a>
@@ -172,8 +172,8 @@ The fixture lint item is recorded in the [gap audit](gap_audit.md#atlas-harmonia
   registry record in the backlog is 0.1.5. Closed when the answered version is both an annotated `v<version>`
   tag reachable from main and an unyanked crates.io sparse-index entry. A tag alone, or a manifest set to the
   version with a failed or skipped publish, does not close it.
-- Next step: no release can happen until M-baseline closes or the ladder is rewritten, since the derived patch
-  (0.1.10) is its planned version; then run the SemVer gate and release the derived version.
+- Next step: verify the candidate tag, registry receipt and SemVer gate for 0.2.0. Do not infer
+  that earlier intermediate manifest versions were published.
 
 <a id="harmonia-handoff-archive-line"></a>
 ### HARMONIA-HANDOFF-ARCHIVE-LINE — Split the three clauses of the archive handoff line — todo

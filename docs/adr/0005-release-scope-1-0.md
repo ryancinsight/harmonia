@@ -15,9 +15,14 @@ checks and archive receipt are tracked by the backlog.
 
 ## Decision
 
+The source now targets 0.2.0 for the Horae 0.7 integration. That change
+provides no proof of release or milestone completion. Retain the outstanding
+baseline checks for 0.2.1 and start contract checks at 0.2.2. The existing
+archive and independent review requirements still apply.
+
 Harmonia targets `1.0.0` through the [milestone ladder](../../backlog/milestones.md)
 and [individual sprint checklist](../release-checklist.md). The
-accepted contract proof remains at 0.2.0 and the product validation series
+contract proof starts at 0.2.2 and the product validation series
 starts at 0.3.0. Subsequent minor series qualify numerics, performance,
 supported API, distribution, repeated-window recovery and the release freeze.
 Each promotion uses evidence from the selected default-branch revision and

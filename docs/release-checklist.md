@@ -48,22 +48,22 @@ blockers. The [milestone ladder](../backlog/milestones.md) defines promotion gat
 - [x] **v0.1.9 — Board and gate hygiene.** Resolve ALLOWATTR-008, run Atlas board lint and lock/feature checks, and update the handoff with the archive receipt or its blocker.
   The candidate [resolves the fixture lint item](../gap_audit.md#atlas-harmonia-allowattr-008), stages small fixed-relaxation updates on the stack, and consolidates Aitken history into one allocation. The [qualification receipt](atlas-v1-handoffs.md#m-baseline-qualification-receipt) records the board and feature checks and the successful hosted publish dry run.
   Use the reusable Atlas lockfile guard in CI. The target for `member_lockfile_copies` is zero.
-- [ ] **v0.1.10 — Baseline qualification.** Check v0.1.7 through v0.1.9 at one default-branch revision. Record the slot, package version, source SHA, toolchain and resolved graph. The [milestone](../backlog/milestones.md#M-baseline) names the lock and allocation checks. The [qualification receipt](atlas-v1-handoffs.md#m-baseline-qualification-receipt) records the exact default-branch checks and the three lockfile identities. Complete the installed-state and release-candidate checks cited by [HARMONIA-LADDER-BASELINE-STANDING](../backlog.md#harmonia-ladder-baseline-standing). Publication needs release authority and is outside this slot.
+- [ ] **v0.2.1 — Baseline qualification.** Check v0.1.7 through v0.1.9 at one default-branch revision. Record the slot, package version, source SHA, toolchain and resolved graph. The [milestone](../backlog/milestones.md#M-baseline) names the lock and allocation checks. The [qualification receipt](atlas-v1-handoffs.md#m-baseline-qualification-receipt) records the exact default-branch checks and the three lockfile identities. Complete the installed-state and release-candidate checks cited by [HARMONIA-LADDER-BASELINE-STANDING](../backlog.md#harmonia-ladder-baseline-standing). Publication needs release authority and is outside this slot.
 
 ## v0.2.x — Two-partition contract proof
 
 [M-contract-proof](../backlog/milestones.md#M-contract-proof)
 
-- [ ] **v0.2.0 — Contract qualification.** Close the analytical mismatched-dimension transfer and rejected-window replay oracles. Run locked tests and doctests.
-- [ ] **v0.2.1 — Transfer weights.** Test exact constant-field reproduction and a separately verified weighted-sum balance with a conservative fixture map. Keep replication and arbitrary index maps out of the conservation claim.
-- [ ] **v0.2.2 — Transfer boundaries.** Probe invalid indices, wrong result lengths in both directions, empty and mismatched interfaces, and borrowed/scratch path equivalence. Check typed rejection and unchanged inputs.
-- [ ] **v0.2.3 — Window failure matrix.** Map current error tests to public variants. Fill gaps for both partitions, transfer, relaxation, invalid time/workspace, nonfinite norms and iteration exhaustion. Check all four caller slices bitwise.
-- [ ] **v0.2.4 — Stateful replay.** Let a checkpoint-sensitive partition fail after mutating state. Compare a retry restored by the consumer against a fresh reference, including residuals and final outputs.
-- [ ] **v0.2.5 — Time tiling.** Verify 1:1, 1:N and N:M subcycles, common end time, positive child intervals and typed rejection of unrepresentable times against Horae.
-- [ ] **v0.2.6 — Numerical boundaries.** Compare finite extrema, subnormals, signed zero and stopping-threshold equality for f32/f64 to independent oracles. Use existing fixed and Aitken range tests as baselines.
-- [ ] **v0.2.7 — Field envelopes.** Verify cell-count overflow and invalid spacing, orientation and time. Compile-check typed dimension mismatch and verify the borrowed view is zero-copy.
-- [ ] **v0.2.8 — Contract documentation.** Map public errors, observer meaning, restart ownership and scratch lifetimes to executable examples or tests. Include consumer-owned transfer physics and weighting.
-- [ ] **v0.2.9 — Contract replay.** Re-run the contract proof on the chosen clean package/source and record the API baseline before product validation.
+- [ ] **v0.2.2 — Contract qualification.** Close the analytical mismatched-dimension transfer and rejected-window replay oracles. Run locked tests and doctests.
+- [ ] **v0.2.3 — Transfer weights.** Test exact constant-field reproduction and a separately verified weighted-sum balance with a conservative fixture map. Keep replication and arbitrary index maps out of the conservation claim.
+- [ ] **v0.2.4 — Transfer boundaries.** Probe invalid indices, wrong result lengths in both directions, empty and mismatched interfaces, and borrowed/scratch path equivalence. Check typed rejection and unchanged inputs.
+- [ ] **v0.2.5 — Window failure matrix.** Map current error tests to public variants. Fill gaps for both partitions, transfer, relaxation, invalid time/workspace, nonfinite norms and iteration exhaustion. Check all four caller slices bitwise.
+- [ ] **v0.2.6 — Stateful replay.** Let a checkpoint-sensitive partition fail after mutating state. Compare a retry restored by the consumer against a fresh reference, including residuals and final outputs.
+- [ ] **v0.2.7 — Time tiling.** Verify 1:1, 1:N and N:M subcycles, common end time, positive child intervals and typed rejection of unrepresentable times against Horae.
+- [ ] **v0.2.8 — Numerical boundaries.** Compare finite extrema, subnormals, signed zero and stopping-threshold equality for f32/f64 to independent oracles. Use existing fixed and Aitken range tests as baselines.
+- [ ] **v0.2.9 — Field envelopes.** Verify cell-count overflow and invalid spacing, orientation and time. Compile-check typed dimension mismatch and verify the borrowed view is zero-copy.
+- [ ] **v0.2.10 — Contract documentation.** Map public errors, observer meaning, restart ownership and scratch lifetimes to executable examples or tests. Include consumer-owned transfer physics and weighting.
+- [ ] **v0.2.11 — Contract replay.** Re-run the contract proof on the chosen clean package/source and record the API baseline before product validation.
 
 ## v0.3.x — Product evidence and registry adoption
 
