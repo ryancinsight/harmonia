@@ -1,13 +1,17 @@
 use alloc::borrow::Cow;
 
+use aequitas::Quantity;
+
 use super::TransferError;
 
 /// Borrow-preserving interface transfer.
 ///
-/// A transfer may return the source slice directly or populate and borrow the
-/// caller-owned scratch slice. The coupling loop therefore needs no implicit
-/// allocation.
-pub trait Transfer<T>
+/// `DIn` is the quantity dimension of the source interface and `DOut` is the
+/// dimension written for the receiving partition. A transfer may return the
+/// source slice directly only when those dimensions are the same, or populate
+/// and borrow the caller-owned scratch slice. The coupling loop therefore
+/// needs no implicit allocation.
+pub trait Transfer<T, DIn, DOut = DIn>
 where
     T: Clone,
 {
@@ -26,7 +30,7 @@ where
     /// Returns a dimensional or value failure without allocating.
     fn transfer<'a>(
         &self,
-        source: &'a [T],
-        scratch: &'a mut [T],
-    ) -> Result<Cow<'a, [T]>, TransferError>;
+        source: &'a [Quantity<T, DIn>],
+        scratch: &'a mut [Quantity<T, DOut>],
+    ) -> Result<Cow<'a, [Quantity<T, DOut>]>, TransferError>;
 }

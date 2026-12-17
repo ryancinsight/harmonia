@@ -14,6 +14,7 @@ extern crate horae;
 use core::convert::Infallible;
 
 use aequitas::systems::si::quantities::Time;
+use aequitas::systems::si::{dimensions::Dimensionless as Dimension, quantities::Dimensionless};
 use athena_core::{ConvergencePolicy, NoObserver};
 use harmonia::{
     FullRelaxation, IdentityTransfer, PairComponents, PairWorkspace, Partition, PartitionedPair,
@@ -27,6 +28,8 @@ struct Decay {
 }
 
 impl Partition<f64> for Decay {
+    type InputDim = Dimension;
+    type OutputDim = Dimension;
     type Error = Infallible;
     type Checkpoint = ();
 
@@ -50,15 +53,15 @@ impl Partition<f64> for Decay {
         &mut self,
         substep: Substep<f64>,
         state: &mut [f64],
-        input: &[f64],
+        input: &[Dimensionless<f64>],
     ) -> Result<(), Self::Error> {
         let step = *substep.size().as_time().as_base();
-        state[0] += step * (-self.rate * state[0] + input[0]);
+        state[0] += step * (-self.rate * state[0] + *input[0].as_base());
         Ok(())
     }
 
-    fn export(&self, state: &[f64], output: &mut [f64]) -> Result<(), Self::Error> {
-        output.copy_from_slice(state);
+    fn export(&self, state: &[f64], output: &mut [Dimensionless<f64>]) -> Result<(), Self::Error> {
+        output[0] = Dimensionless::from_base(state[0]);
         Ok(())
     }
 }
@@ -79,8 +82,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let policy = ConvergencePolicy::new(1.0e-12, 1.0e-12, 32)?;
     let mut first_state = [1.0];
     let mut second_state = [0.5];
-    let mut first_input = [0.5];
-    let mut second_input = [1.0];
+    let mut first_input = [Dimensionless::from_base(0.5)];
+    let mut second_input = [Dimensionless::from_base(1.0)];
 
     let report = coupling.solve_window(
         start,
@@ -89,13 +92,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &mut second_state,
         &mut first_input,
         &mut second_input,
-        &policy,
+        [&policy, &policy],
         &mut NoObserver,
     )?;
 
     println!(
-        "iterations={} residual={:.3e} first={:.6} second={:.6}",
-        report.iterations, report.residual_norm, first_state[0], second_state[0]
+        "iterations={} first_residual={:.3e} second_residual={:.3e} first={:.6} second={:.6}",
+        report.iterations,
+        report.first.residual_norm,
+        report.second.residual_norm,
+        first_state[0],
+        second_state[0]
     );
     Ok(())
 }

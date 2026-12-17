@@ -1,4 +1,4 @@
-use crate::{Partition, Relaxation, Transfer};
+use crate::{MatchesInterfaceDimensions, Partition, Relaxation, Transfer};
 
 /// Associated-type bundle for one coupled partition pair.
 ///
@@ -13,11 +13,30 @@ where
     /// Second physics partition.
     type Second: Partition<T>;
     /// First-output to second-input transfer.
-    type FirstToSecond: Transfer<T>;
+    ///
+    /// The transfer's dimensions are the first partition's output and the
+    /// second partition's input, so a displacement cannot be supplied where a
+    /// traction is required.
+    type FirstToSecond: Transfer<
+            T,
+            <Self::First as Partition<T>>::OutputDim,
+            <Self::Second as Partition<T>>::InputDim,
+        >;
     /// Second-output to first-input transfer.
-    type SecondToFirst: Transfer<T>;
+    type SecondToFirst: Transfer<
+            T,
+            <Self::Second as Partition<T>>::OutputDim,
+            <Self::First as Partition<T>>::InputDim,
+        >;
     /// Shared interface relaxation policy.
-    type Relaxation: Relaxation<T>;
+    ///
+    /// The policy must accept the two incoming interface dimensions, so an
+    /// Aitken tolerance for one quantity cannot be installed on another.
+    type Relaxation: Relaxation<T>
+        + MatchesInterfaceDimensions<
+            <Self::First as Partition<T>>::InputDim,
+            <Self::Second as Partition<T>>::InputDim,
+        >;
 
     /// Borrow the first partition.
     fn first(&self) -> &Self::First;
@@ -36,6 +55,52 @@ where
 }
 
 /// Concrete statically dispatched partition-pair bundle.
+///
+/// The bundle's transfers must map each export onto the other partition's
+/// input quantity. An identity transfer therefore cannot connect a pressure
+/// export to a length input:
+///
+/// ```compile_fail
+/// use aequitas::systems::si::dimensions::{Length, Pressure};
+/// use aequitas::Quantity;
+/// use core::convert::Infallible;
+/// use core::marker::PhantomData;
+/// use harmonia::{FullRelaxation, IdentityTransfer, PairComponents, PairWorkspace, Partition, Substep};
+///
+/// struct End<In, Out>(PhantomData<(In, Out)>);
+///
+/// impl<In, Out> Partition<f64> for End<In, Out> {
+///     type InputDim = In;
+///     type OutputDim = Out;
+///     type Error = Infallible;
+///     type Checkpoint = ();
+///     fn checkpoint(&self) -> Self::Checkpoint {}
+///     fn restore(&mut self, _checkpoint: &Self::Checkpoint) {}
+///     fn state_dimension(&self) -> usize { 1 }
+///     fn input_dimension(&self) -> usize { 1 }
+///     fn output_dimension(&self) -> usize { 1 }
+///     fn advance(
+///         &mut self,
+///         _substep: Substep<f64>,
+///         _state: &mut [f64],
+///         _input: &[Quantity<f64, In>],
+///     ) -> Result<(), Self::Error> { Ok(()) }
+///     fn export(
+///         &self,
+///         _state: &[f64],
+///         _output: &mut [Quantity<f64, Out>],
+///     ) -> Result<(), Self::Error> { Ok(()) }
+/// }
+///
+/// let model = PairComponents::new(
+///     End::<Length, Pressure>(PhantomData),
+///     End::<Length, Pressure>(PhantomData),
+///     IdentityTransfer,
+///     IdentityTransfer,
+///     FullRelaxation,
+/// );
+/// let _workspace = PairWorkspace::for_model(&model);
+/// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PairComponents<First, Second, FirstToSecond, SecondToFirst, Relax> {
     first: First,
@@ -86,9 +151,9 @@ where
     T: Clone,
     First: Partition<T>,
     Second: Partition<T>,
-    FirstToSecond: Transfer<T>,
-    SecondToFirst: Transfer<T>,
-    Relax: Relaxation<T>,
+    FirstToSecond: Transfer<T, First::OutputDim, Second::InputDim>,
+    SecondToFirst: Transfer<T, Second::OutputDim, First::InputDim>,
+    Relax: Relaxation<T> + MatchesInterfaceDimensions<First::InputDim, Second::InputDim>,
 {
     type First = First;
     type Second = Second;

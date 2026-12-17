@@ -1,11 +1,14 @@
 use core::convert::Infallible;
 
 use aequitas::systems::si::quantities::Time;
-use athena_core::{ConvergencePolicy, IterationObserver, IterationState};
+use aequitas::systems::si::{dimensions::Dimensionless as Dimension, quantities::Dimensionless};
+use athena_core::ConvergencePolicy;
 use eunomia::{FloatElement, NumericElement, RealField};
+use harmonia::PairIterationState;
+use harmonia::PairObserver;
 use harmonia::{
-    CouplingError, CouplingReport, FullRelaxation, IdentityTransfer, PairComponents, PairWorkspace,
-    Partition, PartitionedPair, Substep, Transfer,
+    CouplingError, CouplingReport, FullRelaxation, IdentityTransfer, PairComponents, PairModel,
+    PairWorkspace, Partition, PartitionedPair, Substep, Transfer,
 };
 use horae::time::{Instant, StepSize};
 
@@ -68,6 +71,8 @@ impl<T> Partition<T> for LinearPartition<T>
 where
     T: RealField,
 {
+    type InputDim = Dimension;
+    type OutputDim = Dimension;
     type Error = Infallible;
     partition_plumbing!(unit, 1, 1, 1);
 
@@ -75,15 +80,15 @@ where
         &mut self,
         substep: Substep<T>,
         state: &mut [T],
-        input: &[T],
+        input: &[Dimensionless<T>],
     ) -> Result<(), Self::Error> {
         let step = *substep.size().as_time().as_base();
-        state[0] += step * (self.source + self.gain * input[0]);
+        state[0] += step * (self.source + self.gain * *input[0].as_base());
         Ok(())
     }
 
-    fn export(&self, state: &[T], output: &mut [T]) -> Result<(), Self::Error> {
-        output.copy_from_slice(state);
+    fn export(&self, state: &[T], output: &mut [Dimensionless<T>]) -> Result<(), Self::Error> {
+        output[0] = Dimensionless::from_base(state[0]);
         Ok(())
     }
 }
@@ -96,6 +101,8 @@ pub struct CountingPartition {
 }
 
 impl Partition<f64> for CountingPartition {
+    type InputDim = Dimension;
+    type OutputDim = Dimension;
     type Error = Infallible;
     partition_plumbing!(steps, 1, 1, 1);
 
@@ -103,19 +110,19 @@ impl Partition<f64> for CountingPartition {
         &mut self,
         substep: Substep<f64>,
         state: &mut [f64],
-        input: &[f64],
+        input: &[Dimensionless<f64>],
     ) -> Result<(), Self::Error> {
         self.steps = self
             .steps
             .checked_add(1)
             .expect("invariant: the test iteration budget fits in u32");
         let step = *substep.size().as_time().as_base();
-        state[0] += step * f64::from(self.steps) * (self.source + self.gain * input[0]);
+        state[0] += step * f64::from(self.steps) * (self.source + self.gain * *input[0].as_base());
         Ok(())
     }
 
-    fn export(&self, state: &[f64], output: &mut [f64]) -> Result<(), Self::Error> {
-        output.copy_from_slice(state);
+    fn export(&self, state: &[f64], output: &mut [Dimensionless<f64>]) -> Result<(), Self::Error> {
+        output[0] = Dimensionless::from_base(state[0]);
         Ok(())
     }
 }
@@ -129,6 +136,8 @@ impl<T> Partition<T> for ConstantOutput<T>
 where
     T: RealField,
 {
+    type InputDim = Dimension;
+    type OutputDim = Dimension;
     type Error = Infallible;
     partition_plumbing!(unit, 1, 1, 1);
 
@@ -136,14 +145,14 @@ where
         &mut self,
         _substep: Substep<T>,
         state: &mut [T],
-        _input: &[T],
+        _input: &[Dimensionless<T>],
     ) -> Result<(), Self::Error> {
         state[0] = self.output;
         Ok(())
     }
 
-    fn export(&self, state: &[T], output: &mut [T]) -> Result<(), Self::Error> {
-        output.copy_from_slice(state);
+    fn export(&self, state: &[T], output: &mut [Dimensionless<T>]) -> Result<(), Self::Error> {
+        output[0] = Dimensionless::from_base(state[0]);
         Ok(())
     }
 }
@@ -156,6 +165,8 @@ pub struct Dimensions {
 }
 
 impl Partition<f64> for Dimensions {
+    type InputDim = Dimension;
+    type OutputDim = Dimension;
     type Error = Infallible;
     type Checkpoint = ();
 
@@ -179,24 +190,28 @@ impl Partition<f64> for Dimensions {
         &mut self,
         _substep: Substep<f64>,
         _state: &mut [f64],
-        _input: &[f64],
+        _input: &[Dimensionless<f64>],
     ) -> Result<(), Self::Error> {
         Ok(())
     }
 
-    fn export(&self, _state: &[f64], _output: &mut [f64]) -> Result<(), Self::Error> {
+    fn export(
+        &self,
+        _state: &[f64],
+        _output: &mut [Dimensionless<f64>],
+    ) -> Result<(), Self::Error> {
         Ok(())
     }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LastObserver<T> {
-    pub sample: Option<IterationState<T>>,
+    pub sample: Option<PairIterationState<T>>,
     pub count: usize,
 }
 
-impl<T> IterationObserver<T> for LastObserver<T> {
-    fn observe(&mut self, state: IterationState<T>) {
+impl<T> PairObserver<T> for LastObserver<T> {
+    fn observe(&mut self, state: PairIterationState<T>) {
         self.sample = Some(state);
         self.count += 1;
     }
@@ -264,6 +279,65 @@ where
     PartitionedPair::new(model, workspace).expect("invariant: valid subcycle plan")
 }
 
+/// Run `solve_window` on raw interface slices, projecting to dimensionless
+/// quantities at the boundary and writing the base results back.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the test adapter mirrors solve_window's caller-owned slices"
+)]
+#[expect(
+    clippy::type_complexity,
+    reason = "the adapter preserves both partition-specific failure types"
+)]
+pub fn solve_slices<M, O, const FIRST: usize, const SECOND: usize>(
+    pair: &mut PartitionedPair<M, f64, FIRST, SECOND>,
+    start: Instant<f64>,
+    span: StepSize<f64>,
+    first_state: &mut [f64],
+    second_state: &mut [f64],
+    first_input: &mut [f64],
+    second_input: &mut [f64],
+    policy: &ConvergencePolicy<f64>,
+    observer: &mut O,
+) -> Result<
+    CouplingReport<f64>,
+    CouplingError<f64, <M::First as Partition<f64>>::Error, <M::Second as Partition<f64>>::Error>,
+>
+where
+    M: PairModel<f64>,
+    M::First: Partition<f64, InputDim = Dimension, OutputDim = Dimension>,
+    M::Second: Partition<f64, InputDim = Dimension, OutputDim = Dimension>,
+    O: PairObserver<f64>,
+{
+    let mut first_quantity: Vec<Dimensionless<f64>> = first_input
+        .iter()
+        .copied()
+        .map(Dimensionless::from_base)
+        .collect();
+    let mut second_quantity: Vec<Dimensionless<f64>> = second_input
+        .iter()
+        .copied()
+        .map(Dimensionless::from_base)
+        .collect();
+    let result = pair.solve_window(
+        start,
+        span,
+        first_state,
+        second_state,
+        &mut first_quantity,
+        &mut second_quantity,
+        [policy, policy],
+        observer,
+    );
+    for (slot, value) in first_input.iter_mut().zip(&first_quantity) {
+        *slot = *value.as_base();
+    }
+    for (slot, value) in second_input.iter_mut().zip(&second_quantity) {
+        *slot = *value.as_base();
+    }
+    result
+}
+
 /// Advance a linear `pair` by one window, reading its state through `scaffold`.
 pub fn solve<T, O, Forward, Reverse, const FIRST: usize, const SECOND: usize>(
     pair: &mut PartitionedPair<LinearModel<T, Forward, Reverse>, T, FIRST, SECOND>,
@@ -274,20 +348,25 @@ pub fn solve<T, O, Forward, Reverse, const FIRST: usize, const SECOND: usize>(
 ) -> Result<CouplingReport<T>, CouplingError<T, Infallible, Infallible>>
 where
     T: RealField,
-    O: IterationObserver<T>,
-    Forward: Transfer<T>,
-    Reverse: Transfer<T>,
+    O: PairObserver<T>,
+    Forward: Transfer<T, Dimension, Dimension>,
+    Reverse: Transfer<T, Dimension, Dimension>,
 {
-    pair.solve_window(
+    let mut first_input = [Dimensionless::from_base(scaffold.first_input[0])];
+    let mut second_input = [Dimensionless::from_base(scaffold.second_input[0])];
+    let result = pair.solve_window(
         instant(),
         window(span),
         &mut scaffold.first_state,
         &mut scaffold.second_state,
-        &mut scaffold.first_input,
-        &mut scaffold.second_input,
-        policy,
+        &mut first_input,
+        &mut second_input,
+        [policy, policy],
         observer,
-    )
+    );
+    scaffold.first_input[0] = *first_input[0].as_base();
+    scaffold.second_input[0] = *second_input[0].as_base();
+    result
 }
 
 /// Build and solve a single linear pair in one step.
@@ -358,7 +437,8 @@ mod scaffolding_tests {
             .expect("constant linear pair converges");
         let exact = exact_interface(0.25, 0.75, 0.5, first, second);
         let solved = [scaffold.first_input[0], scaffold.second_input[0]];
-        assert!(report.residual_norm.is_finite());
+        assert!(report.first.residual_norm.is_finite());
+        assert!(report.second.residual_norm.is_finite());
         assert!(euclidean_error(solved, exact).is_finite());
 
         let counting = CountingPartition {
@@ -378,8 +458,18 @@ mod scaffolding_tests {
 
         let mut pair = linear_pair::<f64, 1, 1>(first, second);
         let mut observer = LastObserver::<f64>::default();
-        solve(&mut pair, 0.5, &policy, &mut scaffold, &mut observer)
-            .expect("counting pair converges");
+        solve_slices(
+            &mut pair,
+            instant(),
+            window(0.5),
+            &mut scaffold.first_state,
+            &mut scaffold.second_state,
+            &mut scaffold.first_input,
+            &mut scaffold.second_input,
+            &policy,
+            &mut observer,
+        )
+        .expect("counting pair converges");
         assert!(observer.count >= 1);
     }
 }

@@ -1,5 +1,7 @@
 use alloc::borrow::Cow;
 
+use aequitas::Quantity;
+
 use super::{Transfer, TransferError};
 
 /// Const-generic single-entry selection transfer.
@@ -9,7 +11,7 @@ use super::{Transfer, TransferError};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct IndexTransfer<const SOURCE: usize>;
 
-impl<T, const SOURCE: usize> Transfer<T> for IndexTransfer<SOURCE>
+impl<T, D, const SOURCE: usize> Transfer<T, D, D> for IndexTransfer<SOURCE>
 where
     T: Clone,
 {
@@ -20,9 +22,9 @@ where
 
     fn transfer<'a>(
         &self,
-        source: &'a [T],
-        scratch: &'a mut [T],
-    ) -> Result<Cow<'a, [T]>, TransferError> {
+        source: &'a [Quantity<T, D>],
+        scratch: &'a mut [Quantity<T, D>],
+    ) -> Result<Cow<'a, [Quantity<T, D>]>, TransferError> {
         if scratch.len() != 1 {
             return Err(TransferError::Dimension {
                 expected: 1,

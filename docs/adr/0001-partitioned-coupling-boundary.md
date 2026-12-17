@@ -7,6 +7,7 @@
   every iteration evaluates the same fixed map.
 - Revision: 2026-09-28 — scope transactions and reset per-window relaxation.
 - Revision: 2026-11-05 — validate reused workspaces and transfer results.
+- Revision: 2026-12-17 — judge each interface norm separately.
 
 ## Context
 
@@ -38,8 +39,12 @@ Jacobi fixed-point iteration over one time window:
 4. Advance each partition over the window using its const-generic Horae
    subcycle plan.
 5. Export and transfer both interface states.
-6. Check the unrelaxed Euclidean defect `r = ||F(x) - x||`.
-7. Commit work states and `F(x)` only when Athena's policy accepts `r`.
+6. Check each interface's unrelaxed Euclidean defect in that interface's
+   own quantity. The pair commits only when every interface satisfies its
+   own Athena policy. The product-space norm `hypot(r_1, r_2)` remains a
+   valid a-posteriori residual for the contraction theorem; it is not the
+   stopping rule.
+7. Commit work states and `F(x)` only when both policies accept.
 8. Otherwise compute `x <- x + omega (F(x) - x)` and repeat.
 
 Transfer implementations return `Cow<'a, [T]>`. Identity transfer returns the

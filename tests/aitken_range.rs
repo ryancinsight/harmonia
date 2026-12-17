@@ -1,13 +1,23 @@
 //! Secant-factor range coverage through the public relaxation contract.
 
+use aequitas::systems::si::{dimensions::Dimensionless as Dimension, quantities::Dimensionless};
 use eunomia::{NumericElement, RealField};
 use harmonia::{AitkenRelaxation, Relaxation};
+
+fn aitken<T: RealField>(
+    minimum: T,
+    maximum: T,
+    tolerance: T,
+) -> Result<AitkenRelaxation<T, Dimension, Dimension>, harmonia::InvalidAitkenRelaxation> {
+    let tolerance = Dimensionless::from_base(tolerance);
+    AitkenRelaxation::new(minimum, maximum, tolerance, tolerance)
+}
 
 fn check_opposite_residuals<T: RealField>(magnitude: T, tolerance: T) {
     let zero = <T as NumericElement>::ZERO;
     let one = <T as NumericElement>::ONE;
     let half = T::from_f64(0.5);
-    let mut policy = AitkenRelaxation::new(T::from_f64(0.25), one, tolerance)
+    let mut policy = aitken(T::from_f64(0.25), one, tolerance)
         .expect("valid factor bounds and positive tolerance");
     let mut first = [zero];
     let mut second = [zero];
@@ -58,8 +68,8 @@ fn check_absolute_tolerance<T: RealField>(maximum: T) {
     let zero = <T as NumericElement>::ZERO;
     let one = <T as NumericElement>::ONE;
     let half = T::from_f64(0.5);
-    let mut policy = AitkenRelaxation::new(half, one, maximum)
-        .expect("the absolute tolerance may be the largest finite value");
+    let mut policy =
+        aitken(half, one, maximum).expect("the absolute tolerance may be the largest finite value");
     let mut current = [zero];
     let mut other = [];
     policy
@@ -83,7 +93,7 @@ fn check_large_product<T: RealField>(unit: T) {
     let mut second = [];
     // Set a component history using a window with the finite lower
     // bound eight; FMA keeps 8u - 4u finite although 8u alone overflows.
-    let mut policy = AitkenRelaxation::new(T::from_f64(8.0), T::from_f64(8.0), T::EPSILON)
+    let mut policy = aitken(T::from_f64(8.0), T::from_f64(8.0), T::EPSILON)
         .expect("a positive singleton factor interval is valid");
     let mut first = [-four * unit];
     policy

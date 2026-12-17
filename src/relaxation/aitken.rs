@@ -1,30 +1,37 @@
 use alloc::vec::Vec;
 
+use aequitas::Quantity;
 use eunomia::{NumericElement, RealField};
+
+use crate::InterfaceBase;
 
 use super::{InvalidAitkenRelaxation, Relaxation, RelaxationError, slice::validate_dimensions};
 
 /// Stateful componentwise Aitken \(\Delta^2\) relaxation for a coupled pair.
 ///
-/// The policy stacks both interface residuals into one history vector. Each
-/// window starts with unit relaxation clamped to the configured bounds. Later
-/// updates use the Irons--Tuck componentwise secant estimate
+/// Each window starts with unit relaxation clamped to the configured bounds.
+/// Later updates use the Irons--Tuck componentwise secant estimate
 /// \(\omega_i=-\omega_{i,k-1}r_{i,k-1}/(r_{i,k}-r_{i,k-1})\), retaining the
-/// previous factor when the residual difference is within the configured
-/// tolerance. Every factor is clamped to the configured interval. Changing
-/// either interface length starts fresh history on the next accepted update.
+/// previous factor when that component's residual difference is within its
+/// interface tolerance. The first interface uses `DFirst` and the second uses
+/// `DSecond`, so a tolerance expressed in one quantity cannot be applied to
+/// the other. History for both interfaces stays in one buffer; only the
+/// denominator test is per interface. Every factor is clamped to the
+/// configured interval. Changing either interface length starts fresh history
+/// on the next accepted update.
 #[derive(Clone, Debug)]
-pub struct AitkenRelaxation<T> {
-    parameters: Parameters<T>,
+pub struct AitkenRelaxation<T, DFirst, DSecond> {
+    parameters: Parameters<T, DFirst, DSecond>,
     components: Vec<Slot<T>>,
     history_first_len: Option<usize>,
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Parameters<T> {
+struct Parameters<T, DFirst, DSecond> {
     minimum: T,
     maximum: T,
-    residual_tolerance: T,
+    first_tolerance: Quantity<T, DFirst>,
+    second_tolerance: Quantity<T, DSecond>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,16 +46,16 @@ struct Slot<T> {
     next_factor: T,
 }
 
-impl<T> AitkenRelaxation<T>
+impl<T, DFirst, DSecond> AitkenRelaxation<T, DFirst, DSecond>
 where
     T: RealField,
 {
     /// Construct a bounded Aitken policy.
     ///
-    /// `minimum` and `maximum` bound every computed relaxation factor, and
-    /// `residual_tolerance` determines when a component's secant denominator
-    /// is treated as numerically indistinguishable from zero. All three
-    /// values are interpreted in the native precision of `T`.
+    /// `minimum` and `maximum` bound every computed relaxation factor. Each
+    /// residual tolerance is the absolute denominator threshold for one
+    /// interface, in that interface's quantity. A component keeps its previous
+    /// factor when its residual difference is at most its own tolerance.
     ///
     /// # Errors
     ///
@@ -57,7 +64,8 @@ where
     pub fn new(
         minimum: T,
         maximum: T,
-        residual_tolerance: T,
+        first_residual_tolerance: Quantity<T, DFirst>,
+        second_residual_tolerance: Quantity<T, DSecond>,
     ) -> Result<Self, InvalidAitkenRelaxation> {
         if !minimum.is_finite() || !maximum.is_finite() {
             return Err(InvalidAitkenRelaxation::NonFiniteBound);
@@ -68,18 +76,15 @@ where
         if maximum < minimum {
             return Err(InvalidAitkenRelaxation::MaximumBelowMinimum);
         }
-        if !residual_tolerance.is_finite() {
-            return Err(InvalidAitkenRelaxation::NonFiniteTolerance);
-        }
-        if residual_tolerance <= <T as NumericElement>::ZERO {
-            return Err(InvalidAitkenRelaxation::NonPositiveTolerance);
-        }
+        validate_tolerance(first_residual_tolerance.load_base())?;
+        validate_tolerance(second_residual_tolerance.load_base())?;
 
         Ok(Self {
             parameters: Parameters {
                 minimum,
                 maximum,
-                residual_tolerance,
+                first_tolerance: first_residual_tolerance,
+                second_tolerance: second_residual_tolerance,
             },
             components: Vec::new(),
             history_first_len: None,
@@ -98,17 +103,42 @@ where
         self.parameters.maximum
     }
 
-    /// Small-denominator threshold for the residual secant estimate.
+    /// Absolute denominator threshold for the first interface.
     #[must_use]
-    pub const fn residual_tolerance(&self) -> T {
-        self.parameters.residual_tolerance
+    pub const fn first_residual_tolerance(&self) -> Quantity<T, DFirst>
+    where
+        T: Copy,
+    {
+        self.parameters.first_tolerance
+    }
+
+    /// Absolute denominator threshold for the second interface.
+    #[must_use]
+    pub const fn second_residual_tolerance(&self) -> Quantity<T, DSecond>
+    where
+        T: Copy,
+    {
+        self.parameters.second_tolerance
     }
 }
 
-impl<T: RealField> Parameters<T> {
-    fn factor_for(self, previous: Component<T>, residual: T) -> Option<T> {
+fn validate_tolerance<T: RealField>(tolerance: T) -> Result<(), InvalidAitkenRelaxation> {
+    if !tolerance.is_finite() {
+        return Err(InvalidAitkenRelaxation::NonFiniteTolerance);
+    }
+    if tolerance <= <T as NumericElement>::ZERO {
+        return Err(InvalidAitkenRelaxation::NonPositiveTolerance);
+    }
+    Ok(())
+}
+
+impl<T, DFirst, DSecond> Parameters<T, DFirst, DSecond>
+where
+    T: RealField,
+{
+    fn factor_for(&self, previous: Component<T>, residual: T, tolerance: T) -> Option<T> {
         let difference = residual - previous.residual;
-        let factor = if difference.abs() <= self.residual_tolerance {
+        let factor = if difference.abs() <= tolerance {
             previous.factor
         } else {
             // An overflowing difference joins opposite-sign finite residuals.
@@ -135,33 +165,21 @@ impl<T: RealField> Parameters<T> {
         Some(factor)
     }
 
-    fn clamp_factor(self, value: T) -> T {
+    fn clamp_factor(&self, value: T) -> T {
         value.min_scalar(self.maximum).max_scalar(self.minimum)
     }
 }
 
-fn prepare_pair<T: RealField, S>(
-    [(first, first_candidate), (second, second_candidate)]: &[(&mut [T], &[T]); 2],
-    [first_stage, second_stage]: [impl Iterator<Item = S>; 2],
-    factor_for: impl Fn(S, T) -> Option<T>,
-) -> Result<(), RelaxationError> {
-    prepare_slice(first, first_candidate, first_stage, 0, &factor_for)?;
-    prepare_slice(
-        second,
-        second_candidate,
-        second_stage,
-        first.len(),
-        &factor_for,
-    )
-}
-
-fn prepare_slice<T: RealField, S>(
+fn prepare_slice<T, St>(
     current: &[T],
     candidate: &[T],
-    stage: impl Iterator<Item = S>,
+    stage: impl Iterator<Item = St>,
     offset: usize,
-    factor_for: &impl Fn(S, T) -> Option<T>,
-) -> Result<(), RelaxationError> {
+    factor_for: &impl Fn(St, T) -> Option<T>,
+) -> Result<(), RelaxationError>
+where
+    T: RealField,
+{
     for (index, ((&current, &candidate), staged)) in
         current.iter().zip(candidate).zip(stage).enumerate()
     {
@@ -183,22 +201,13 @@ fn prepare_slice<T: RealField, S>(
     Ok(())
 }
 
-fn apply_pair<T: RealField>(
-    [(first, first_candidate), (second, second_candidate)]: [(&mut [T], &[T]); 2],
-    [first_slots, second_slots]: [&mut [Slot<T>]; 2],
-    factor_for: impl Fn(&Slot<T>) -> T,
-) {
-    // Recomputing each residual during commit avoids storing a second one.
-    apply_slice(first, first_candidate, first_slots, &factor_for);
-    apply_slice(second, second_candidate, second_slots, &factor_for);
-}
-
 fn apply_slice<T: RealField>(
     current: &mut [T],
     candidate: &[T],
     slots: &mut [Slot<T>],
     factor_for: &impl Fn(&Slot<T>) -> T,
 ) {
+    // Recomputing each residual during commit avoids storing a second one.
     for ((value, &target), slot) in current.iter_mut().zip(candidate).zip(slots) {
         let residual = target - *value;
         let factor = factor_for(slot);
@@ -239,7 +248,7 @@ fn scaled_secant<T: RealField>(
     Some(-(quotient + correction).scale_binary(exponent))
 }
 
-impl<T> Relaxation<T> for AitkenRelaxation<T>
+impl<T, DFirst, DSecond> Relaxation<T> for AitkenRelaxation<T, DFirst, DSecond>
 where
     T: RealField,
 {
@@ -259,31 +268,58 @@ where
 
         let first_len = first_current.len();
         let total_len = first_len + second_current.len();
-        let pair = [
-            (first_current, first_candidate),
-            (second_current, second_candidate),
-        ];
-        let parameters = self.parameters;
+        let parameters = &self.parameters;
+        let first_tolerance = parameters.first_tolerance.load_base();
+        let second_tolerance = parameters.second_tolerance.load_base();
         if self.history_first_len == Some(first_len) && self.components.len() == total_len {
             let (first_slots, second_slots) = self.components.split_at_mut(first_len);
-            prepare_pair(
-                &pair,
-                [first_slots.iter_mut(), second_slots.iter_mut()],
-                |slot, residual| {
-                    let factor = parameters.factor_for(slot.accepted, residual)?;
+            prepare_slice(
+                first_current,
+                first_candidate,
+                first_slots.iter_mut(),
+                0,
+                &|slot, residual| {
+                    let factor = parameters.factor_for(slot.accepted, residual, first_tolerance)?;
                     slot.next_factor = factor;
                     Some(factor)
                 },
             )?;
-            apply_pair(pair, [first_slots, second_slots], |slot| slot.next_factor);
+            prepare_slice(
+                second_current,
+                second_candidate,
+                second_slots.iter_mut(),
+                first_len,
+                &|slot, residual| {
+                    let factor =
+                        parameters.factor_for(slot.accepted, residual, second_tolerance)?;
+                    slot.next_factor = factor;
+                    Some(factor)
+                },
+            )?;
+            let (first_slots, second_slots) = self.components.split_at_mut(first_len);
+            apply_slice(first_current, first_candidate, first_slots, &|slot| {
+                slot.next_factor
+            });
+            apply_slice(second_current, second_candidate, second_slots, &|slot| {
+                slot.next_factor
+            });
         } else {
             let initial_factor = parameters.clamp_factor(<T as NumericElement>::ONE);
             // The first factor is constant across the pair. Validate both
             // interfaces before reserving or reusing any history slots.
-            prepare_pair(
-                &pair,
-                [core::iter::repeat(()), core::iter::repeat(())],
-                |(), _| Some(initial_factor),
+            prepare_slice(
+                first_current,
+                first_candidate,
+                core::iter::repeat(()),
+                0,
+                &|(), _| Some(initial_factor),
+            )?;
+            prepare_slice(
+                second_current,
+                second_candidate,
+                core::iter::repeat(()),
+                first_len,
+                &|(), _| Some(initial_factor),
             )?;
             let zero = <T as NumericElement>::ZERO;
             self.components.resize(
@@ -297,7 +333,12 @@ where
                 },
             );
             let (first_slots, second_slots) = self.components.split_at_mut(first_len);
-            apply_pair(pair, [first_slots, second_slots], |_| initial_factor);
+            apply_slice(first_current, first_candidate, first_slots, &|_| {
+                initial_factor
+            });
+            apply_slice(second_current, second_candidate, second_slots, &|_| {
+                initial_factor
+            });
         }
         self.history_first_len = Some(first_len);
         Ok(())
@@ -307,6 +348,9 @@ where
 #[cfg(test)]
 mod tests {
     use super::{AitkenRelaxation, Component, Relaxation, RelaxationError, Slot, scaled_secant};
+    use aequitas::systems::si::{
+        dimensions::Dimensionless, quantities::Dimensionless as DimensionlessQuantity,
+    };
     use eunomia::{NumericElement, RealField};
 
     fn check_cancelled_factors<T: RealField>(maximum: T, smallest: T) {
@@ -341,8 +385,11 @@ mod tests {
         let zero = <T as NumericElement>::ZERO;
         let one = <T as NumericElement>::ONE;
         let half = T::from_f64(0.5);
-        let mut policy =
-            AitkenRelaxation::new(one, maximum, smallest).expect("finite positive bounds");
+        let tolerance = DimensionlessQuantity::<T>::from_base(smallest);
+        let mut policy = AitkenRelaxation::<T, Dimensionless, Dimensionless>::new(
+            one, maximum, tolerance, tolerance,
+        )
+        .expect("finite positive bounds");
         let previous = Component {
             residual: one,
             factor: maximum,
@@ -353,7 +400,7 @@ mod tests {
         });
         policy.history_first_len = Some(1);
         let mut current = [zero];
-        let mut other = [];
+        let mut other: [T; 0] = [];
         // -MAX * 1 / (1/2 - 1) is genuinely out of range. Failure must
         // preserve both the caller's value and the last successful history.
         assert_eq!(

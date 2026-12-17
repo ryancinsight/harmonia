@@ -229,16 +229,17 @@ it does.
 
 Start at `FullRelaxation`. If the reported defect grows from iteration to
 iteration, the round trip amplifies and a weight is needed; if it falls but
-slowly, use `AitkenRelaxation<T>` when a bounded secant estimate is appropriate
-for the interface contract.
+slowly, use `AitkenRelaxation` when a bounded secant estimate is appropriate
+for the interface contract. Each interface supplies its own absolute
+denominator tolerance.
 
 The defect history is the diagnostic, and it is exposed rather than logged.
-Athena's `IterationObserver` receives an `IterationState` at every check point
-carrying the iteration index, the residual, and the threshold in force; the
-observer is a generic parameter, so a caller that wants nothing pays nothing and
-a caller that wants the trace records it without Harmonia owning a logging
-policy. A diverging solve is visible in that sequence several iterations before
-the budget runs out.
+`PairObserver` receives a `PairIterationState` at every check point carrying
+the iteration index and both interface residuals and thresholds. Athena's
+`NoObserver` still discards the trace. A caller that wants nothing pays
+nothing, and a caller that wants the trace records it without Harmonia owning
+a logging policy. A diverging solve is visible in that sequence several
+iterations before the budget runs out.
 
 Two effects of \\(\omega\\) are worth keeping distinct when reading the trace.
 It changes the *rate*: the contraction factor becomes

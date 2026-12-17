@@ -1,3 +1,4 @@
+use aequitas::Quantity;
 use alloc::{boxed::Box, vec};
 use core::alloc::Layout;
 use eunomia::NumericElement;
@@ -8,52 +9,44 @@ use super::{CouplingError, WorkspaceError};
 
 /// Reusable fixed-size storage for one pair model.
 ///
-/// [`for_model`](Self::for_model) allocates one backing slice. Window solves
-/// borrow disjoint views of its state and interface buffers.
-pub struct PairWorkspace<T> {
-    storage: Box<[T]>,
-    first_state: usize,
-    first: InterfaceDimensions,
-    second: InterfaceDimensions,
+/// [`for_model`](Self::for_model) allocates one buffer per state and per
+/// interface role. States stay bare scalars because a partition's internal
+/// state is not one interface quantity. Each interface buffer is an Aequitas
+/// quantity of that direction's dimension. Distinct dimensions cannot share
+/// one slice in safe code, so the buffers are separate allocations; each
+/// quantity is the same size as its scalar, and a solve borrows them without
+/// allocating again.
+pub struct PairWorkspace<T, FirstIn, FirstOut, SecondIn, SecondOut> {
+    first_state: Box<[T]>,
+    second_state: Box<[T]>,
+    first_output: Box<[Quantity<T, FirstOut>]>,
+    first_guess: Box<[Quantity<T, FirstIn>]>,
+    first_transfer: Box<[Quantity<T, FirstIn>]>,
+    second_output: Box<[Quantity<T, SecondOut>]>,
+    second_guess: Box<[Quantity<T, SecondIn>]>,
+    second_transfer: Box<[Quantity<T, SecondIn>]>,
+    /// Base-scalar copies of the two current interfaces and their candidates.
+    ///
+    /// Relaxation kernels run on these scalars. The quantity buffers above
+    /// remain the stored interface, and each update projects into this scratch
+    /// once.
+    relax_scratch: Box<[T]>,
 }
 
-struct InterfaceDimensions {
-    input: usize,
-    output: usize,
+pub(super) struct PairBuffers<'a, T, FirstIn, FirstOut, SecondIn, SecondOut> {
+    pub(super) first_work: &'a mut [T],
+    pub(super) first_output: &'a mut [Quantity<T, FirstOut>],
+    pub(super) first_guess: &'a mut [Quantity<T, FirstIn>],
+    pub(super) first_transfer: &'a mut [Quantity<T, FirstIn>],
+    pub(super) second_work: &'a mut [T],
+    pub(super) second_output: &'a mut [Quantity<T, SecondOut>],
+    pub(super) second_guess: &'a mut [Quantity<T, SecondIn>],
+    pub(super) second_transfer: &'a mut [Quantity<T, SecondIn>],
+    pub(super) relax_scratch: &'a mut [T],
 }
 
-pub(super) struct PartitionBuffers<'a, T> {
-    pub(super) work: &'a mut [T],
-    pub(super) output: &'a mut [T],
-    pub(super) guess: &'a mut [T],
-    pub(super) transfer: &'a mut [T],
-}
-
-impl InterfaceDimensions {
-    fn storage_len(&self) -> Option<usize> {
-        self.output.checked_add(self.input.checked_mul(2)?)
-    }
-
-    fn split<'a, T>(&self, storage: &'a mut [T]) -> ([&'a mut [T]; 3], &'a mut [T]) {
-        let (output, storage) = storage.split_at_mut(self.output);
-        let (guess, storage) = storage.split_at_mut(self.input);
-        let (transfer, rest) = storage.split_at_mut(self.input);
-        ([output, guess, transfer], rest)
-    }
-}
-
-impl<'a, T> PartitionBuffers<'a, T> {
-    fn new(work: &'a mut [T], [output, guess, transfer]: [&'a mut [T]; 3]) -> Self {
-        Self {
-            work,
-            output,
-            guess,
-            transfer,
-        }
-    }
-}
-
-impl<T> PairWorkspace<T>
+impl<T, FirstIn, FirstOut, SecondIn, SecondOut>
+    PairWorkspace<T, FirstIn, FirstOut, SecondIn, SecondOut>
 where
     T: NumericElement,
 {
@@ -65,49 +58,55 @@ where
         &mut self,
         model: &M,
     ) -> Result<
-        [PartitionBuffers<'_, T>; 2],
+        PairBuffers<'_, T, FirstIn, FirstOut, SecondIn, SecondOut>,
         CouplingError<T, <M::First as Partition<T>>::Error, <M::Second as Partition<T>>::Error>,
     >
     where
         M: PairModel<T>,
+        M::First: Partition<T, InputDim = FirstIn, OutputDim = FirstOut>,
+        M::Second: Partition<T, InputDim = SecondIn, OutputDim = SecondOut>,
     {
-        let (first_work, rest) = self.storage.split_at_mut(self.first_state);
-        let (first_interface, rest) = self.first.split(rest);
-        // Construction allocates the exact layout. The second state occupies
-        // the remainder, so its length does not need a separate field.
-        let (second_interface, second_work) = self.second.split(rest);
-        let first = PartitionBuffers::new(first_work, first_interface);
-        let second = PartitionBuffers::new(second_work, second_interface);
+        let buffers = PairBuffers {
+            first_work: &mut self.first_state,
+            first_output: &mut self.first_output,
+            first_guess: &mut self.first_guess,
+            first_transfer: &mut self.first_transfer,
+            second_work: &mut self.second_state,
+            second_output: &mut self.second_output,
+            second_guess: &mut self.second_guess,
+            second_transfer: &mut self.second_transfer,
+            relax_scratch: &mut self.relax_scratch,
+        };
         for (role, expected, actual) in [
             (
                 "first workspace state",
                 model.first().state_dimension(),
-                first.work.len(),
+                buffers.first_work.len(),
             ),
             (
                 "second workspace state",
                 model.second().state_dimension(),
-                second.work.len(),
+                buffers.second_work.len(),
             ),
             (
                 "first workspace input",
                 model.first().input_dimension(),
-                first.guess.len(),
+                buffers.first_guess.len(),
             ),
             (
                 "second workspace input",
                 model.second().input_dimension(),
-                second.guess.len(),
+                buffers.second_guess.len(),
             ),
             (
                 "first workspace output",
                 model.first().output_dimension(),
-                first.output.len(),
+                buffers.first_output.len(),
             ),
             (
                 "second workspace output",
                 model.second().output_dimension(),
-                second.output.len(),
+                buffers.second_output.len(),
             ),
         ] {
             validate_dimension(role, expected, actual)?;
@@ -115,16 +114,16 @@ where
         validate_transfer(
             "first-to-second transfer destination",
             model.first_to_second(),
-            first.output.len(),
-            second.transfer.len(),
+            buffers.first_output.len(),
+            buffers.second_transfer.len(),
         )?;
         validate_transfer(
             "second-to-first transfer destination",
             model.second_to_first(),
-            second.output.len(),
-            first.transfer.len(),
+            buffers.second_output.len(),
+            buffers.first_transfer.len(),
         )?;
-        Ok([first, second])
+        Ok(buffers)
     }
 
     /// Allocate and validate storage for `model`.
@@ -132,10 +131,12 @@ where
     /// # Errors
     ///
     /// Returns a zero or incompatible transfer dimension, or a capacity
-    /// overflow if the combined layout cannot fit in a slice.
+    /// overflow if any buffer cannot fit in a slice.
     pub fn for_model<M>(model: &M) -> Result<Self, WorkspaceError>
     where
         M: PairModel<T>,
+        M::First: Partition<T, InputDim = FirstIn, OutputDim = FirstOut>,
+        M::Second: Partition<T, InputDim = SecondIn, OutputDim = SecondOut>,
     {
         let first_state = model.first().state_dimension();
         let second_state = model.second().state_dimension();
@@ -174,32 +175,45 @@ where
             });
         }
 
-        let first = InterfaceDimensions {
-            input: first_input,
-            output: first_output,
-        };
-        let second = InterfaceDimensions {
-            input: second_input,
-            output: second_output,
-        };
-        let entries = first
-            .storage_len()
-            .zip(second.storage_len())
-            .and_then(|(first, second)| {
-                first
-                    .checked_add(second)?
-                    .checked_add(first_state)?
-                    .checked_add(second_state)
-            })
+        let relax_entries = first_input
+            .checked_add(second_input)
+            .and_then(|interfaces| interfaces.checked_mul(2))
             .ok_or(WorkspaceError::CapacityOverflow)?;
-        Layout::array::<T>(entries).map_err(|_| WorkspaceError::CapacityOverflow)?;
-        Ok(Self {
-            storage: vec![<T as NumericElement>::ZERO; entries].into_boxed_slice(),
+        let entries = [
             first_state,
-            first,
-            second,
+            second_state,
+            first_output,
+            first_input,
+            first_input,
+            second_output,
+            second_input,
+            second_input,
+            relax_entries,
+        ]
+        .into_iter()
+        .try_fold(0_usize, usize::checked_add)
+        .ok_or(WorkspaceError::CapacityOverflow)?;
+        Layout::array::<T>(entries).map_err(|_| WorkspaceError::CapacityOverflow)?;
+        let zero = <T as NumericElement>::ZERO;
+        Ok(Self {
+            first_state: vec![zero; first_state].into_boxed_slice(),
+            second_state: vec![zero; second_state].into_boxed_slice(),
+            first_output: quantity_buffer(first_output),
+            first_guess: quantity_buffer(first_input),
+            first_transfer: quantity_buffer(first_input),
+            second_output: quantity_buffer(second_output),
+            second_guess: quantity_buffer(second_input),
+            second_transfer: quantity_buffer(second_input),
+            relax_scratch: vec![zero; relax_entries].into_boxed_slice(),
         })
     }
+}
+
+fn quantity_buffer<T, D>(len: usize) -> Box<[Quantity<T, D>]>
+where
+    T: NumericElement,
+{
+    vec![Quantity::from_base(<T as NumericElement>::ZERO); len].into_boxed_slice()
 }
 
 pub(super) fn validate_dimension<T, FirstError, SecondError>(
@@ -218,7 +232,7 @@ pub(super) fn validate_dimension<T, FirstError, SecondError>(
     }
 }
 
-pub(super) fn validate_transfer<T, FirstError, SecondError, Policy>(
+pub(super) fn validate_transfer<T, DIn, DOut, FirstError, SecondError, Policy>(
     role: &'static str,
     policy: &Policy,
     source_dimension: usize,
@@ -226,7 +240,7 @@ pub(super) fn validate_transfer<T, FirstError, SecondError, Policy>(
 ) -> Result<(), CouplingError<T, FirstError, SecondError>>
 where
     T: Clone,
-    Policy: Transfer<T>,
+    Policy: Transfer<T, DIn, DOut>,
 {
     validate_dimension(
         role,

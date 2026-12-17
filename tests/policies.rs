@@ -5,19 +5,28 @@ mod support;
 use core::mem::size_of;
 use std::borrow::Cow;
 
+use aequitas::systems::si::{dimensions::Dimensionless as Dimension, quantities::Dimensionless};
 use harmonia::{
     FixedRelaxation, FullRelaxation, IdentityTransfer, IndexTransfer, InvalidRelaxation,
-    PairComponents, PairWorkspace, PartitionedPair, Relaxation, RelaxationError, Transfer,
-    TransferError, WorkspaceError,
+    MatchesInterfaceDimensions, PairComponents, PairWorkspace, PartitionedPair, Relaxation,
+    RelaxationError, Transfer, TransferError, WorkspaceError,
 };
+
+fn sample(values: &[u32]) -> Vec<Dimensionless<u32>> {
+    values
+        .iter()
+        .copied()
+        .map(Dimensionless::from_base)
+        .collect()
+}
 
 use athena_core::ConvergencePolicy;
 use support::Dimensions;
 
 #[test]
 fn identity_transfer_preserves_borrow_and_pointer() {
-    let source = [1_u32, 2, 3];
-    let mut scratch = [0_u32; 3];
+    let source = sample(&[1, 2, 3]);
+    let mut scratch = sample(&[0, 0, 0]);
 
     let result = IdentityTransfer
         .transfer(&source, &mut scratch)
@@ -25,13 +34,13 @@ fn identity_transfer_preserves_borrow_and_pointer() {
 
     assert!(matches!(result, Cow::Borrowed(_)));
     assert_eq!(result.as_ptr(), source.as_ptr());
-    assert_eq!(result.as_ref(), source);
+    assert_eq!(result.as_ref(), source.as_slice());
 }
 
 #[test]
 fn identity_transfer_rejects_mismatched_scratch_dimension() {
-    let source = [1_u32, 2, 3];
-    let mut scratch = [0_u32; 2];
+    let source = sample(&[1, 2, 3]);
+    let mut scratch = sample(&[0, 0]);
 
     assert_eq!(
         IdentityTransfer.transfer(&source, &mut scratch),
@@ -44,22 +53,22 @@ fn identity_transfer_rejects_mismatched_scratch_dimension() {
 
 #[test]
 fn const_index_transfer_selects_without_ownership() {
-    let source = [3_u32, 5, 8];
-    let mut scratch = [0_u32; 1];
+    let source = sample(&[3, 5, 8]);
+    let mut scratch = sample(&[0]);
 
     let result = IndexTransfer::<1>
         .transfer(&source, &mut scratch)
         .expect("index one exists");
 
     assert!(matches!(result, Cow::Borrowed(_)));
-    assert_eq!(result.as_ref(), &[5]);
+    assert_eq!(result.as_ref(), sample(&[5]).as_slice());
     assert_eq!(result.as_ptr(), scratch.as_ptr());
 }
 
 #[test]
 fn const_index_transfer_reports_exact_boundary() {
-    let source = [3_u32, 5, 8];
-    let mut scratch = [0_u32; 1];
+    let source = sample(&[3, 5, 8]);
+    let mut scratch = sample(&[0]);
 
     assert_eq!(
         IndexTransfer::<3>.transfer(&source, &mut scratch),
@@ -81,6 +90,8 @@ fn static_policies_have_zero_runtime_footprint() {
 struct StatefulRelaxation {
     updates: usize,
 }
+
+impl MatchesInterfaceDimensions<Dimension, Dimension> for StatefulRelaxation {}
 
 impl Relaxation<f64> for StatefulRelaxation {
     fn update_pair(
@@ -118,7 +129,8 @@ fn pair_relaxation_retains_state_across_iterations() {
     let mut first_input = [0.0];
     let mut second_input = [0.0];
 
-    pair.solve_window(
+    support::solve_slices(
+        &mut pair,
         support::instant(),
         support::window(1.0),
         &mut first_state,

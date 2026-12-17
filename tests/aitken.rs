@@ -1,7 +1,17 @@
 //! Analytical and transactional coverage for provider-owned Aitken relaxation.
 
+use aequitas::systems::si::{dimensions::Dimensionless as Dimension, quantities::Dimensionless};
 use eunomia::RealField;
 use harmonia::{AitkenRelaxation, InvalidAitkenRelaxation, Relaxation, RelaxationError};
+
+fn aitken<T: RealField>(
+    minimum: T,
+    maximum: T,
+    tolerance: T,
+) -> Result<AitkenRelaxation<T, Dimension, Dimension>, InvalidAitkenRelaxation> {
+    let tolerance = Dimensionless::from_base(tolerance);
+    AitkenRelaxation::new(minimum, maximum, tolerance, tolerance)
+}
 
 fn assert_close<T>(actual: T, expected: f64)
 where
@@ -13,8 +23,7 @@ where
 
 #[test]
 fn aitken_matches_the_componentwise_secant_oracle_across_the_pair() {
-    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
-        .expect("invariant: valid Aitken configuration");
+    let mut policy = aitken(0.05_f64, 1.5, 1.0e-12).expect("invariant: valid Aitken configuration");
     let mut first_current = [0.0];
     let mut second_current = [0.0];
 
@@ -33,8 +42,8 @@ fn aitken_matches_the_componentwise_secant_oracle_across_the_pair() {
 
 #[test]
 fn aitken_clamps_secant_factors_to_both_configured_bounds() {
-    let mut initial_policy = AitkenRelaxation::new(0.5_f64, 0.75, 1.0e-12)
-        .expect("invariant: valid initial-factor bounds");
+    let mut initial_policy =
+        aitken(0.5_f64, 0.75, 1.0e-12).expect("invariant: valid initial-factor bounds");
     let mut initial_current = [0.0];
     let mut initial_other = [0.0];
     initial_policy
@@ -42,8 +51,7 @@ fn aitken_clamps_secant_factors_to_both_configured_bounds() {
         .expect("initial clamped update is finite");
     assert_eq!(initial_current[0].to_bits(), 0.75_f64.to_bits());
 
-    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
-        .expect("invariant: valid Aitken configuration");
+    let mut policy = aitken(0.05_f64, 1.5, 1.0e-12).expect("invariant: valid Aitken configuration");
     let mut current = [0.0];
     let mut other = [0.0];
 
@@ -55,8 +63,8 @@ fn aitken_clamps_secant_factors_to_both_configured_bounds() {
         .expect("upper-clamped Aitken update is finite");
     assert_close(current[0], 1.0 + 1.5 * 0.9);
 
-    let mut lower_policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
-        .expect("invariant: valid lower-bound configuration");
+    let mut lower_policy =
+        aitken(0.05_f64, 1.5, 1.0e-12).expect("invariant: valid lower-bound configuration");
     let mut current = [0.0];
     let mut other = [0.0];
     lower_policy
@@ -70,8 +78,7 @@ fn aitken_clamps_secant_factors_to_both_configured_bounds() {
 
 #[test]
 fn aitken_reuses_the_previous_factor_for_a_small_residual_difference() {
-    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
-        .expect("invariant: valid Aitken configuration");
+    let mut policy = aitken(0.05_f64, 1.5, 1.0e-12).expect("invariant: valid Aitken configuration");
     let mut first = [0.0];
     let mut second = [0.0];
 
@@ -86,29 +93,51 @@ fn aitken_reuses_the_previous_factor_for_a_small_residual_difference() {
 }
 
 #[test]
+fn aitken_applies_each_interface_tolerance_separately() {
+    let loose = Dimensionless::from_base(0.1_f64);
+    let tight = Dimensionless::from_base(1.0e-6_f64);
+    let mut policy = AitkenRelaxation::new(0.25_f64, 0.5_f64, loose, tight)
+        .expect("distinct positive tolerances are valid");
+    let mut first = [0.0_f64];
+    let mut second = [0.0_f64];
+    policy
+        .update_pair(&mut first, &[1.0_f64], &mut second, &[1.0_f64])
+        .expect("the clamped unit step is finite");
+    assert_eq!(first[0].to_bits(), (0.5_f64).to_bits());
+    assert_eq!(second[0].to_bits(), (0.5_f64).to_bits());
+    // Residual 1.05 differs from the stored residual 1 by 0.05. That is inside
+    // the loose tolerance, so the first interface keeps factor 0.5, and outside
+    // the tight tolerance, so the second interface recomputes and clamps to 0.25.
+    policy
+        .update_pair(&mut first, &[1.55_f64], &mut second, &[1.55_f64])
+        .expect("the second secant is finite");
+    assert_eq!(first[0].to_bits(), (0.5_f64 + 0.5 * 1.05).to_bits());
+    assert_eq!(second[0].to_bits(), (0.5_f64 + 0.25 * 1.05).to_bits());
+}
+
+#[test]
 fn aitken_rejects_invalid_configuration() {
     assert!(matches!(
-        AitkenRelaxation::new(f64::NAN, 1.0, 1.0e-12),
+        aitken(f64::NAN, 1.0, 1.0e-12),
         Err(InvalidAitkenRelaxation::NonFiniteBound)
     ));
     assert!(matches!(
-        AitkenRelaxation::new(0.0, 1.0, 1.0e-12),
+        aitken(0.0, 1.0, 1.0e-12),
         Err(InvalidAitkenRelaxation::NonPositiveMinimum)
     ));
     assert!(matches!(
-        AitkenRelaxation::new(1.0, 0.5, 1.0e-12),
+        aitken(1.0, 0.5, 1.0e-12),
         Err(InvalidAitkenRelaxation::MaximumBelowMinimum)
     ));
     assert!(matches!(
-        AitkenRelaxation::new(0.05, 1.5, 0.0),
+        aitken(0.05, 1.5, 0.0),
         Err(InvalidAitkenRelaxation::NonPositiveTolerance)
     ));
 }
 
 #[test]
 fn aitken_failures_are_transactional_for_interfaces_and_history() {
-    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
-        .expect("invariant: valid Aitken configuration");
+    let mut policy = aitken(0.05_f64, 1.5, 1.0e-12).expect("invariant: valid Aitken configuration");
     let mut first = [0.0];
     let mut second = [0.0];
     policy
@@ -133,8 +162,7 @@ fn aitken_failures_are_transactional_for_interfaces_and_history() {
 
 #[test]
 fn rejected_growth_preserves_accepted_history_for_the_original_shape() {
-    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
-        .expect("invariant: valid Aitken configuration");
+    let mut policy = aitken(0.05_f64, 1.5, 1.0e-12).expect("invariant: valid Aitken configuration");
     let mut first = [0.0];
     let mut second = [0.0];
     policy
@@ -159,8 +187,7 @@ fn rejected_growth_preserves_accepted_history_for_the_original_shape() {
 
 #[test]
 fn repartitioning_equal_length_history_restarts_only_after_acceptance() {
-    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
-        .expect("invariant: valid Aitken configuration");
+    let mut policy = aitken(0.05_f64, 1.5, 1.0e-12).expect("invariant: valid Aitken configuration");
     let mut first = [0.0];
     let mut second = [0.0, 0.0];
     policy
@@ -202,8 +229,7 @@ fn repartitioning_equal_length_history_restarts_only_after_acceptance() {
 
 #[test]
 fn aitken_reports_pair_dimensions_without_mutating_state() {
-    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1.0e-12)
-        .expect("invariant: valid Aitken configuration");
+    let mut policy = aitken(0.05_f64, 1.5, 1.0e-12).expect("invariant: valid Aitken configuration");
     let mut first = [2.0];
     let mut second = [3.0];
     assert_eq!(
@@ -221,9 +247,8 @@ fn generic_pair_update<T>()
 where
     T: RealField,
 {
-    let mut policy =
-        AitkenRelaxation::new(T::from_f64(0.05), T::from_f64(1.5), T::from_f64(1.0e-12))
-            .expect("invariant: valid native-precision configuration");
+    let mut policy = aitken(T::from_f64(0.05), T::from_f64(1.5), T::from_f64(1.0e-12))
+        .expect("invariant: valid native-precision configuration");
     let mut first = [T::from_f64(0.0)];
     let mut second = [T::from_f64(0.0)];
     policy

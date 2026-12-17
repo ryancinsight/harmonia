@@ -10,7 +10,10 @@
 #![deny(missing_docs)]
 
 extern crate alloc;
+mod base;
 mod rounding;
+
+pub use base::InterfaceBase;
 
 /// Coupling algorithms and reusable workspaces.
 pub mod coupling;
@@ -24,13 +27,13 @@ pub mod relaxation;
 pub mod transfer;
 
 pub use coupling::{
-    CouplingError, CouplingReport, PairComponents, PairConstructionError, PairModel, PairWorkspace,
-    PartitionedPair, WorkspaceError,
+    CouplingError, CouplingReport, InterfaceSample, PairComponents, PairConstructionError,
+    PairIterationState, PairModel, PairObserver, PairWorkspace, PartitionedPair, WorkspaceError,
 };
 pub use field::{FieldEnvelope, FieldError, GridGeometry};
 pub use partition::{Partition, Substep};
 pub use relaxation::{
     AitkenRelaxation, FixedRelaxation, FullRelaxation, InvalidAitkenRelaxation, InvalidRelaxation,
-    Relaxation, RelaxationError,
+    MatchesInterfaceDimensions, Relaxation, RelaxationError,
 };
 pub use transfer::{IdentityTransfer, IndexTransfer, Transfer, TransferError};

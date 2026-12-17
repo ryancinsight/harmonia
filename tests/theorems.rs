@@ -48,6 +48,8 @@ struct RecordingAffinePartition {
 }
 
 impl Partition<f64> for RecordingAffinePartition {
+    type InputDim = aequitas::systems::si::dimensions::Dimensionless;
+    type OutputDim = aequitas::systems::si::dimensions::Dimensionless;
     type Error = Infallible;
     type Checkpoint = ();
 
@@ -71,15 +73,20 @@ impl Partition<f64> for RecordingAffinePartition {
         &mut self,
         _substep: Substep<f64>,
         state: &mut [f64],
-        input: &[f64],
+        input: &[aequitas::systems::si::quantities::Dimensionless<f64>],
     ) -> Result<(), Self::Error> {
-        self.inputs.borrow_mut().push(input[0]);
-        state[0] = self.gain.mul_add(input[0], self.source);
+        let input = *input[0].as_base();
+        self.inputs.borrow_mut().push(input);
+        state[0] = self.gain.mul_add(input, self.source);
         Ok(())
     }
 
-    fn export(&self, state: &[f64], output: &mut [f64]) -> Result<(), Self::Error> {
-        output.copy_from_slice(state);
+    fn export(
+        &self,
+        state: &[f64],
+        output: &mut [aequitas::systems::si::quantities::Dimensionless<f64>],
+    ) -> Result<(), Self::Error> {
+        output[0] = aequitas::systems::si::quantities::Dimensionless::from_base(state[0]);
         Ok(())
     }
 }
@@ -94,11 +101,22 @@ fn solve_linear_window<M>(
 ) -> CouplingReport<f64>
 where
     M: PairModel<f64>,
+    M::First: Partition<
+            f64,
+            InputDim = aequitas::systems::si::dimensions::Dimensionless,
+            OutputDim = aequitas::systems::si::dimensions::Dimensionless,
+        >,
+    M::Second: Partition<
+            f64,
+            InputDim = aequitas::systems::si::dimensions::Dimensionless,
+            OutputDim = aequitas::systems::si::dimensions::Dimensionless,
+        >,
     <M::First as Partition<f64>>::Error: Debug,
     <M::Second as Partition<f64>>::Error: Debug,
 {
     let [first_state, second_state, first_input, second_input] = values;
-    pair.solve_window(
+    support::solve_slices(
+        pair,
         instant(),
         window(0.5),
         first_state,
@@ -124,7 +142,8 @@ fn assert_replayed_window(
     steps: [u32; 2],
 ) {
     assert_eq!(reports[0].iterations, 3);
-    assert_eq!(reports[0].residual_norm.to_bits(), 0.0_f64.to_bits());
+    assert_eq!(reports[0].first.residual_norm.to_bits(), 0.0_f64.to_bits());
+    assert_eq!(reports[0].second.residual_norm.to_bits(), 0.0_f64.to_bits());
     let actual = actual.map(|entry| entry[0]);
     assert_exact_values(actual, expected);
     assert_exact_values(actual, stateless.map(|entry| entry[0]));
@@ -223,7 +242,11 @@ fn contraction_residual_bounds_fixed_point_error() {
     let actual = [scaffold.first_input[0], scaffold.second_input[0]];
     let contraction = (0.5 * first.gain).abs().max((0.5 * second.gain).abs());
     let rounding = 32.0 * f64::EPSILON * (1.0 + exact[0].abs() + exact[1].abs());
-    let theorem_bound = report.residual_norm / (1.0 - contraction) + rounding;
+    let product_residual = report
+        .first
+        .residual_norm
+        .hypot(report.second.residual_norm);
+    let theorem_bound = product_residual / (1.0 - contraction) + rounding;
 
     assert!(euclidean_error(actual, exact) <= theorem_bound);
     assert!((scaffold.first_state[0] - exact[1]).abs() <= theorem_bound);
@@ -249,7 +272,8 @@ fn nonconvergence_is_transactional() {
     let before = (first_state, second_state, first_input, second_input);
     let policy = ConvergencePolicy::new(0.0, 0.0, 1).expect("invariant: one iteration is valid");
 
-    let result = pair.solve_window(
+    let result = support::solve_slices(
+        &mut pair,
         instant(),
         window(1.0),
         &mut first_state,
@@ -287,7 +311,11 @@ fn failed_aitken_window_cannot_seed_the_next_window() {
         },
         IdentityTransfer,
         IdentityTransfer,
-        AitkenRelaxation::new(0.05, 1.5, 1.0e-12).expect("invariant: valid Aitken configuration"),
+        {
+            let tolerance = aequitas::systems::si::quantities::Dimensionless::from_base(1.0e-12);
+            AitkenRelaxation::new(0.05, 1.5, tolerance, tolerance)
+                .expect("invariant: valid Aitken configuration")
+        },
     );
     let workspace = PairWorkspace::for_model(&model).expect("invariant: compatible dimensions");
     let mut pair =
@@ -298,7 +326,8 @@ fn failed_aitken_window_cannot_seed_the_next_window() {
     let mut first_input = [0.0];
     let mut second_input = [0.0];
 
-    let first_result = pair.solve_window(
+    let first_result = support::solve_slices(
+        &mut pair,
         instant(),
         window(1.0),
         &mut first_state,
@@ -315,7 +344,8 @@ fn failed_aitken_window_cannot_seed_the_next_window() {
 
     first_input[0] = 10.0;
     second_input[0] = 10.0;
-    let second_result = pair.solve_window(
+    let second_result = support::solve_slices(
+        &mut pair,
         instant(),
         window(1.0),
         &mut first_state,
@@ -353,7 +383,8 @@ fn relaxation_weight_cannot_manufacture_convergence() {
     let mut first_input = [0.0];
     let mut second_input = [0.0];
 
-    let result = pair.solve_window(
+    let result = support::solve_slices(
+        &mut pair,
         instant(),
         window(1.0),
         &mut first_state,
@@ -364,8 +395,13 @@ fn relaxation_weight_cannot_manufacture_convergence() {
         &mut LastObserver::default(),
     );
 
-    let Err(CouplingError::NotConverged { residual_norm, .. }) = result else {
+    let Err(CouplingError::NotConverged { first, second, .. }) = result else {
         panic!("raw defect must remain above tolerance");
     };
-    assert!(residual_norm > 1.0);
+    // The last checked defect is the raw interface mismatch, not the 1e-12
+    // relaxation step. One under-relaxed iteration leaves it just below 1.
+    assert!(first.residual_norm > 1.0 - 1.0e-9);
+    assert!(second.residual_norm > 1.0 - 1.0e-9);
+    assert!(first.residual_norm > first.threshold);
+    assert!(second.residual_norm > second.threshold);
 }

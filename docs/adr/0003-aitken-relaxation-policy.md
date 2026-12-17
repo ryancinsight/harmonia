@@ -3,6 +3,7 @@
 - Status: Accepted
 - Change class: minor, architectural
 - Date: 2026-08-18
+- Revision: 2026-12-17 — one absolute denominator tolerance per interface.
 - Board item: `ATLAS-HARMONIA-AITKEN-001`
 
 ## Context
@@ -27,8 +28,9 @@ each later factor as
 \qquad r_k = F(x_k)-x_k.
 \]
 
-When the denominator is within the configured native-precision tolerance, the
-previous factor is retained. Otherwise the computed factor is clamped to the
+When the denominator is within that component's interface tolerance, the
+previous factor is retained. The two tolerances are quantities of the two
+incoming interfaces, so a pascal cutoff is not applied to a metre residual. Otherwise the computed factor is clamped to the
 validated positive `[minimum, maximum]` interval. The update is
 `x[i] <- x[i] + omega[i] * r[i]`, evaluated through Eunomia's scalar fused
 multiply-add.
