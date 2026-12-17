@@ -23,7 +23,10 @@ fn unrepresentable_workspace_capacity_is_rejected_before_allocation() {
 
 #[test]
 fn rejected_workspace_preserves_existing_aitken_history() {
-    let mut relaxation = AitkenRelaxation::new(0.05_f64, 1.5, 1e-12).expect("valid bounds");
+    let mut relaxation = {
+        let tolerance = aequitas::systems::si::quantities::Dimensionless::from_base(1e-12);
+        AitkenRelaxation::new(0.05_f64, 1.5, tolerance, tolerance).expect("valid bounds")
+    };
     let (mut history_first, mut history_second) = ([0.0], [0.0]);
     relaxation
         .update_pair(&mut history_first, &[1.0], &mut history_second, &[2.0])
@@ -50,7 +53,8 @@ fn rejected_workspace_preserves_existing_aitken_history() {
     ]
     .map(f64::to_bits);
     let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
-    let result = pair.solve_window(
+    let result = super::solve_raw(
+        &mut pair,
         instant(),
         window(),
         &mut first_state,
@@ -120,7 +124,8 @@ fn replacement_model_is_rechecked_and_the_pair_recovers_after_rejection() {
         ([1.0], [2.0], [0.0], [0.0]);
     let before = (first_state, second_state, first_input, second_input);
     let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
-    let result = pair.solve_window(
+    let result = super::solve_raw(
+        &mut pair,
         instant(),
         window(),
         &mut first_state,
@@ -151,18 +156,18 @@ fn replacement_model_is_rechecked_and_the_pair_recovers_after_rejection() {
         Directional::Identity,
         FullRelaxation,
     );
-    let report = pair
-        .solve_window(
-            instant(),
-            window(),
-            &mut first_state,
-            &mut second_state,
-            &mut first_input,
-            &mut second_input,
-            &policy,
-            &mut NoObserver,
-        )
-        .expect("the restored compatible model converges");
+    let report = super::solve_raw(
+        &mut pair,
+        instant(),
+        window(),
+        &mut first_state,
+        &mut second_state,
+        &mut first_input,
+        &mut second_input,
+        &policy,
+        &mut NoObserver,
+    )
+    .expect("the restored compatible model converges");
     assert!(report.iterations > 1);
     for value in [
         first_state[0],
@@ -205,7 +210,8 @@ fn transfer_destination_is_rechecked_after_partition_callbacks() {
         let before = (first_state, second_state, first_input, second_input);
         let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
         let result = catch_unwind(AssertUnwindSafe(|| {
-            pair.solve_window(
+            super::solve_raw(
+                &mut pair,
                 instant(),
                 window(),
                 &mut first_state,
@@ -289,7 +295,8 @@ fn every_foreign_workspace_dimension_is_rejected_before_partition_callbacks() {
             second_input.clone(),
         );
         let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
-        let result = pair.solve_window(
+        let result = super::solve_raw(
+            &mut pair,
             instant(),
             window(),
             &mut first_state,
@@ -335,7 +342,8 @@ fn incompatible_transfer_declarations_are_rejected_before_partition_callbacks() 
             ([1.0], [2.0], [3.0], [4.0]);
         let before = (first_state, second_state, first_input, second_input);
         let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
-        let result = pair.solve_window(
+        let result = super::solve_raw(
+            &mut pair,
             instant(),
             window(),
             &mut first_state,
@@ -392,7 +400,8 @@ fn short_transfer_results_are_typed_errors_and_keep_caller_values() {
         );
         let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
         let result = catch_unwind(AssertUnwindSafe(|| {
-            pair.solve_window(
+            super::solve_raw(
+                &mut pair,
                 instant(),
                 window(),
                 &mut first_state,
@@ -439,18 +448,18 @@ fn compatible_replication_transfer_solves_the_linear_system() {
     let (mut first_state, mut second_state, mut first_input, mut second_input) =
         ([1.0], [2.0, -1.0, 5.0], [0.0, 0.0], [0.0]);
     let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
-    let report = pair
-        .solve_window(
-            instant(),
-            window(),
-            &mut first_state,
-            &mut second_state,
-            &mut first_input,
-            &mut second_input,
-            &policy,
-            &mut NoObserver,
-        )
-        .expect("the contracting system converges");
+    let report = super::solve_raw(
+        &mut pair,
+        instant(),
+        window(),
+        &mut first_state,
+        &mut second_state,
+        &mut first_input,
+        &mut second_input,
+        &policy,
+        &mut NoObserver,
+    )
+    .expect("the contracting system converges");
     assert!(report.iterations > 1);
     assert!((first_state[0] - 20.0 / 3.0).abs() < 1e-9);
     for (actual, expected) in second_state.into_iter().zip([14.0, 5.0, 23.0]) {

@@ -3,6 +3,6 @@
 mod pair;
 
 pub use pair::{
-    CouplingError, CouplingReport, PairComponents, PairConstructionError, PairModel, PairWorkspace,
-    PartitionedPair, WorkspaceError,
+    CouplingError, CouplingReport, InterfaceSample, PairComponents, PairConstructionError,
+    PairIterationState, PairModel, PairObserver, PairWorkspace, PartitionedPair, WorkspaceError,
 };

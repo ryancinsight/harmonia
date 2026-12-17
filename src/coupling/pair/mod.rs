@@ -11,5 +11,5 @@ mod workspace;
 pub use algorithm::PartitionedPair;
 pub use error::{CouplingError, PairConstructionError, WorkspaceError};
 pub use model::{PairComponents, PairModel};
-pub use report::CouplingReport;
+pub use report::{CouplingReport, InterfaceSample, PairIterationState, PairObserver};
 pub use workspace::PairWorkspace;

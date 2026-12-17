@@ -68,9 +68,10 @@ step of its own, and validates no ratio: the substep loop asks
 `SubcyclePlan::<N>::new()` and `child_step` for both, so a change to the subcycle
 law lands in one place.
 
-**Convergence** is Athena's. `ConvergencePolicy` supplies the
-absolute-plus-relative threshold and the iteration budget; `IterationObserver`
-and `IterationState` carry the trace. Harmonia contributes the two norms — the
+**Convergence** is Athena's. Each interface supplies a `ConvergencePolicy`:
+the absolute-plus-relative threshold and the shared iteration budget.
+`PairObserver` carries both interface samples. Harmonia contributes the two
+norms of each interface — the
 defect and the candidate scale — and consumes the verdict. It defines no
 tolerance and no stopping rule.
 

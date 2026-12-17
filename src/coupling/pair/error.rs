@@ -2,6 +2,7 @@ use core::fmt;
 
 use horae::{subcycling::SubcycleError, time::TimeError};
 
+use super::report::InterfaceSample;
 use crate::{RelaxationError, TransferError};
 
 /// Invalid pair-workspace construction.
@@ -95,14 +96,29 @@ pub enum CouplingError<T, FirstError, SecondError> {
     Second(SecondError),
     /// A fixed-point metric became non-finite.
     NonFiniteMetric,
+    /// The two policies do not share one iteration schedule.
+    ///
+    /// Absolute and relative tolerances may differ. The iteration budget and
+    /// the check interval are properties of the shared loop, so they must
+    /// match.
+    PolicySchedule {
+        /// Iterations allowed by the first policy.
+        first_iterations: usize,
+        /// Iterations allowed by the second policy.
+        second_iterations: usize,
+        /// Check interval of the first policy.
+        first_interval: usize,
+        /// Check interval of the second policy.
+        second_interval: usize,
+    },
     /// Athena's iteration budget was exhausted without convergence.
     NotConverged {
         /// Completed fixed-point iterations.
         iterations: usize,
-        /// Final checked raw defect.
-        residual_norm: T,
-        /// Effective Athena threshold.
-        threshold: T,
+        /// First interface's final checked defect.
+        first: InterfaceSample<T>,
+        /// Second interface's final checked defect.
+        second: InterfaceSample<T>,
     },
 }
 
@@ -129,13 +145,23 @@ where
             Self::First(error) => write!(formatter, "first partition failed: {error}"),
             Self::Second(error) => write!(formatter, "second partition failed: {error}"),
             Self::NonFiniteMetric => formatter.write_str("coupling metric became non-finite"),
-            Self::NotConverged {
-                iterations,
-                residual_norm,
-                threshold,
+            Self::PolicySchedule {
+                first_iterations,
+                second_iterations,
+                first_interval,
+                second_interval,
             } => write!(
                 formatter,
-                "coupling did not converge in {iterations} iterations: residual {residual_norm}, threshold {threshold}"
+                "coupling policies disagree on the iteration schedule: {first_iterations} iterations every {first_interval} versus {second_iterations} iterations every {second_interval}"
+            ),
+            Self::NotConverged {
+                iterations,
+                first,
+                second,
+            } => write!(
+                formatter,
+                "coupling did not converge in {iterations} iterations: first residual {}, threshold {}; second residual {}, threshold {}",
+                first.residual_norm, first.threshold, second.residual_norm, second.threshold
             ),
         }
     }

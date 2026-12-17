@@ -30,7 +30,11 @@ proptest! {
         let contraction = (0.5 * first_gain).abs().max((0.5 * second_gain).abs());
         let rounding = 64.0 * f64::EPSILON
             * (1.0 + exact[0].abs() + exact[1].abs());
-        let bound = report.residual_norm / (1.0 - contraction) + rounding;
+        let product_residual = report
+            .first
+            .residual_norm
+            .hypot(report.second.residual_norm);
+        let bound = product_residual / (1.0 - contraction) + rounding;
 
         prop_assert!(
             euclidean_error([scaffold.first_input[0], scaffold.second_input[0]], exact) <= bound

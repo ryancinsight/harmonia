@@ -25,7 +25,20 @@ static ALLOCATOR: CountingAllocator<System> = CountingAllocator::new(System);
 
 #[test]
 fn workspace_metadata_fits_in_seven_machine_words() {
-    assert_eq!(size_of::<PairWorkspace<f64>>(), 7 * size_of::<usize>());
+    // Nine buffers: two states, six quantity interface roles, and one
+    // base-scalar relaxation scratch. Each buffer is a boxed slice.
+    assert_eq!(
+        size_of::<
+            PairWorkspace<
+                f64,
+                aequitas::systems::si::dimensions::Dimensionless,
+                aequitas::systems::si::dimensions::Dimensionless,
+                aequitas::systems::si::dimensions::Dimensionless,
+                aequitas::systems::si::dimensions::Dimensionless,
+            >,
+        >(),
+        18 * size_of::<usize>(),
+    );
 }
 
 #[test]
@@ -47,28 +60,29 @@ fn workspace_allocates_only_working_states_and_interfaces() {
         IdentityTransfer,
         FullRelaxation,
     );
-    let (workspace, delta) = measure(|| PairWorkspace::<f64>::for_model(&model));
+    let (workspace, delta) = measure(|| PairWorkspace::for_model(&model));
     let _workspace = workspace.expect("asymmetric interfaces match");
 
-    assert_eq!(delta.allocations, 1);
+    assert_eq!(delta.allocations, 9);
     assert_eq!(delta.reallocations, 0);
-    let entries = first.state + second.state + 3 * (first.input + second.input);
+    let interfaces = first.input + second.input;
+    let entries = first.state + second.state + 3 * interfaces + 2 * interfaces;
     assert_eq!(delta.bytes_allocated, entries * size_of::<f64>());
 }
 
 #[derive(Clone, Copy)]
 struct ScratchCopy;
 
-impl Transfer<f64> for ScratchCopy {
+impl<D> Transfer<f64, D, D> for ScratchCopy {
     fn destination_dimension(&self, source_dimension: usize) -> usize {
         source_dimension
     }
 
     fn transfer<'a>(
         &self,
-        source: &'a [f64],
-        scratch: &'a mut [f64],
-    ) -> Result<Cow<'a, [f64]>, TransferError> {
+        source: &'a [aequitas::Quantity<f64, D>],
+        scratch: &'a mut [aequitas::Quantity<f64, D>],
+    ) -> Result<Cow<'a, [aequitas::Quantity<f64, D>]>, TransferError> {
         if scratch.len() != source.len() {
             return Err(TransferError::Dimension {
                 expected: source.len(),
@@ -86,7 +100,14 @@ fn repeated_window_solves_allocate_nothing_after_workspace_construction() {
     verify_reuse(ScratchCopy);
 }
 
-fn verify_reuse<P: Transfer<f64> + Copy>(transfer: P) {
+fn verify_reuse<P>(transfer: P)
+where
+    P: Transfer<
+            f64,
+            aequitas::systems::si::dimensions::Dimensionless,
+            aequitas::systems::si::dimensions::Dimensionless,
+        > + Copy,
+{
     let mut pair = PartitionedPair::<_, f64, 2, 3>::for_model(PairComponents::new(
         LinearPartition {
             source: 1.0,
@@ -170,7 +191,10 @@ fn extreme_fixed_relaxation_allocates_nothing() {
 fn aitken_uses_one_compact_allocation_and_reuses_it_after_rejection() {
     use harmonia::{AitkenRelaxation, RelaxationError};
 
-    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1e-12).expect("valid bounds");
+    let mut policy = {
+        let tolerance = aequitas::systems::si::quantities::Dimensionless::from_base(1e-12);
+        AitkenRelaxation::new(0.05_f64, 1.5, tolerance, tolerance).expect("valid bounds")
+    };
     let mut first = [0.0; 8];
     let mut second = [0.0; 5];
     let ((), setup) = measure(|| {
@@ -212,7 +236,10 @@ fn aitken_uses_one_compact_allocation_and_reuses_it_after_rejection() {
 fn rejected_aitken_growth_does_not_allocate_history() {
     use harmonia::{AitkenRelaxation, RelaxationError};
 
-    let mut policy = AitkenRelaxation::new(0.05_f64, 1.5, 1e-12).expect("valid bounds");
+    let mut policy = {
+        let tolerance = aequitas::systems::si::quantities::Dimensionless::from_base(1e-12);
+        AitkenRelaxation::new(0.05_f64, 1.5, tolerance, tolerance).expect("valid bounds")
+    };
     let mut first = [0.0; 16];
     let mut second = [0.0];
     let mut invalid_candidate = vec![2.0; 4_096];

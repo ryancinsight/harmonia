@@ -1,3 +1,4 @@
+use aequitas::Quantity;
 use eunomia::RealField;
 use horae::{
     subcycling::{SubcycleError, SubcyclePlan},
@@ -22,7 +23,7 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         span: StepSize<T>,
         endpoint: Result<Instant<T>, TimeError>,
         state: &mut [T],
-        input: &[T],
+        input: &[Quantity<T, P::InputDim>],
     ) -> Result<Self, WindowStepError<P::Error>> {
         let plan = SubcyclePlan::<SUBSTEPS>::new().map_err(WindowStepError::Subcycle)?;
         let child = plan.child_step(span).map_err(WindowStepError::Subcycle)?;
@@ -44,7 +45,7 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         partition: &mut P,
         start: Instant<T>,
         state: &mut [T],
-        input: &[T],
+        input: &[Quantity<T, P::InputDim>],
     ) -> Result<(), WindowStepError<P::Error>> {
         let cursor = Self::advance_regular(partition, start, self.child, state, input)?;
         Self::advance_final(partition, cursor, self.last, state, input)
@@ -55,7 +56,7 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         mut cursor: Instant<T>,
         child: StepSize<T>,
         state: &mut [T],
-        input: &[T],
+        input: &[Quantity<T, P::InputDim>],
     ) -> Result<Instant<T>, WindowStepError<P::Error>> {
         for index in 0..SUBSTEPS.saturating_sub(1) {
             let next = cursor.advance(child).map_err(WindowStepError::Time)?;
@@ -72,7 +73,7 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         cursor: Instant<T>,
         last: StepSize<T>,
         state: &mut [T],
-        input: &[T],
+        input: &[Quantity<T, P::InputDim>],
     ) -> Result<(), WindowStepError<P::Error>> {
         let final_index = SUBSTEPS.saturating_sub(1);
         partition

@@ -2,6 +2,23 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.3.0 — Unreleased
+
+### Changed
+
+- [major] Judge each coupling interface with its own Euclidean norm and its
+  own Athena policy. `solve_window` takes `[&ConvergencePolicy<T>; 2]` and
+  accepts the window only when both interfaces pass. `CouplingReport`,
+  `NotConverged`, and `PairObserver` report both residuals and thresholds.
+  Rescaling one interface no longer changes the other interface's decision.
+- [major] `Partition` input and output slices are Aequitas
+  `Quantity<T, D>` values, with associated `InputDim` and `OutputDim`.
+  `Transfer<T, DIn, DOut>` carries those dimensions, so an identity transfer
+  cannot connect different quantities. `AitkenRelaxation<T, DFirst, DSecond>`
+  takes one absolute residual tolerance per interface quantity.
+- Callers of `harmonia-coupling` 0.2 move with this release. `CFDrs` and
+  `ares` declare the package and need these signatures when they adopt 0.3.0.
+
 ## 0.2.0 — Unreleased
 
 ### Changed

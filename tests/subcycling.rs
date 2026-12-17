@@ -6,7 +6,9 @@ use aequitas::systems::si::quantities::Time;
 use athena_core::ConvergencePolicy;
 use horae::time::Instant;
 
-use support::{LastObserver, LinearPartition, Scaffold, linear_pair, solve_linear_pair, window};
+use support::{
+    LastObserver, LinearPartition, Scaffold, linear_pair, solve_linear_pair, solve_slices, window,
+};
 
 fn solve<const FIRST: usize, const SECOND: usize>() -> ([f64; 2], [f64; 2]) {
     let mut scaffold = Scaffold::new(0.25, 0.75);
@@ -64,7 +66,8 @@ fn single_steps_reuse_the_rounded_duration_only_within_one_window() {
 
     for (start, span, expected) in [(2.0_f64.powi(52), 1.75, 2.0_f64), (0.25, 0.5, 0.5)] {
         let mut caller = Scaffold::new(0.0, 0.0);
-        pair.solve_window(
+        solve_slices(
+            &mut pair,
             Instant::new(Time::from_base(start)).expect("finite start"),
             window(span),
             &mut caller.first_state,

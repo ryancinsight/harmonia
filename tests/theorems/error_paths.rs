@@ -52,12 +52,23 @@ impl Caller {
     ) -> Rejection<M>
     where
         M: PairModel<f64>,
+        M::First: Partition<
+                f64,
+                InputDim = aequitas::systems::si::dimensions::Dimensionless,
+                OutputDim = aequitas::systems::si::dimensions::Dimensionless,
+            >,
+        M::Second: Partition<
+                f64,
+                InputDim = aequitas::systems::si::dimensions::Dimensionless,
+                OutputDim = aequitas::systems::si::dimensions::Dimensionless,
+            >,
     {
         let policy = ConvergencePolicy::new(0.0, 0.0, max_iterations)
             .expect("invariant: positive iteration budget");
         let before = self.bits();
         let [first_state, second_state, first_input, second_input] = &mut self.0;
-        let result = pair.solve_window(
+        let result = super::support::solve_slices(
+            pair,
             start,
             span,
             first_state,
@@ -97,6 +108,8 @@ enum Fault {
 }
 
 impl Partition<f64> for Faulty {
+    type InputDim = aequitas::systems::si::dimensions::Dimensionless;
+    type OutputDim = aequitas::systems::si::dimensions::Dimensionless;
     type Error = Fault;
     type Checkpoint = ();
 
@@ -120,7 +133,7 @@ impl Partition<f64> for Faulty {
         &mut self,
         substep: Substep<f64>,
         state: &mut [f64],
-        _input: &[f64],
+        _input: &[aequitas::systems::si::quantities::Dimensionless<f64>],
     ) -> Result<(), Self::Error> {
         state[0] += 1.0;
         if self.advance_failure == Some(substep.index()) {
@@ -131,17 +144,29 @@ impl Partition<f64> for Faulty {
         Ok(())
     }
 
-    fn export(&self, state: &[f64], output: &mut [f64]) -> Result<(), Self::Error> {
+    fn export(
+        &self,
+        state: &[f64],
+        output: &mut [aequitas::systems::si::quantities::Dimensionless<f64>],
+    ) -> Result<(), Self::Error> {
         if self.export_failure {
             return Err(Fault::Export);
         }
-        output.copy_from_slice(state);
+        output[0] = aequitas::systems::si::quantities::Dimensionless::from_base(state[0]);
         Ok(())
     }
 }
 
 /// Relaxation policy whose every update is rejected.
 struct RejectingRelaxation;
+
+impl
+    harmonia::MatchesInterfaceDimensions<
+        aequitas::systems::si::dimensions::Dimensionless,
+        aequitas::systems::si::dimensions::Dimensionless,
+    > for RejectingRelaxation
+{
+}
 
 impl Relaxation<f64> for RejectingRelaxation {
     fn update_pair(

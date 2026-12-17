@@ -43,14 +43,17 @@ implied by this boundary.
 partitions from the same window-start snapshot, including partition-owned
 replay checkpoints. Each fixed-point iteration restores and advances both
 partitions independently, transfers their exported interface values, checks
-the raw fixed-point defect, and applies relaxation only when another iteration
-is required. The defect and candidate Euclidean norms use scaled accumulation
-in the selected scalar precision, preserving representable tiny and large
-norms without squaring their unscaled components.
+each interface's raw fixed-point defect against its own Athena policy, and
+applies relaxation only when another iteration is required. The two defects
+are not added into one norm: a pressure interface and a displacement
+interface each keep the scale of their own quantity. Each Euclidean norm uses
+scaled accumulation in the selected scalar precision, preserving representable
+tiny and large norms without squaring their unscaled components.
 
 Aitken's componentwise secant uses native binary scaling to preserve finite
-factors across overflowing or subnormal intermediates. Its denominator
-tolerance remains absolute; genuinely nonfinite factors remain typed errors.
+factors across overflowing or subnormal intermediates. Each interface has its
+own absolute denominator tolerance; genuinely nonfinite factors remain typed
+errors.
 
 The four caller slices — two states and two interface guesses — change only on
 convergence. Every error, including iteration-budget exhaustion, leaves those
@@ -68,6 +71,9 @@ or export methods. Incompatible workspace or transfer-result dimensions
 produce a typed error and preserve the caller slices.
 
 ```rust
+use aequitas::systems::si::{
+    dimensions::Dimensionless as Dimension, quantities::Dimensionless,
+};
 use aequitas::systems::si::quantities::Time;
 use athena_core::{ConvergencePolicy, NoObserver};
 use harmonia::{
@@ -82,6 +88,8 @@ struct Driven {
 }
 
 impl Partition<f64> for Driven {
+    type InputDim = Dimension;
+    type OutputDim = Dimension;
     type Error = core::convert::Infallible;
     type Checkpoint = ();
 
@@ -96,14 +104,14 @@ impl Partition<f64> for Driven {
         &mut self,
         step: Substep<f64>,
         state: &mut [f64],
-        input: &[f64],
+        input: &[Dimensionless<f64>],
     ) -> Result<(), Self::Error> {
-        state[0] += step.size().as_time().as_base() * (1.0 + self.gain * input[0]);
+        state[0] += *step.size().as_time().as_base() * (1.0 + self.gain * *input[0].as_base());
         Ok(())
     }
 
-    fn export(&self, state: &[f64], output: &mut [f64]) -> Result<(), Self::Error> {
-        output.copy_from_slice(state);
+    fn export(&self, state: &[f64], output: &mut [Dimensionless<f64>]) -> Result<(), Self::Error> {
+        output[0] = Dimensionless::from_base(state[0]);
         Ok(())
     }
 }
@@ -119,8 +127,8 @@ let workspace = PairWorkspace::for_model(&model).unwrap();
 let mut coupling = PartitionedPair::<_, f64, 2, 3>::new(model, workspace).unwrap();
 let mut first = [0.0];
 let mut second = [0.0];
-let mut first_input = [0.0];
-let mut second_input = [0.0];
+let mut first_input = [Dimensionless::from_base(0.0)];
+let mut second_input = [Dimensionless::from_base(0.0)];
 let start = Instant::new(Time::from_base(0.0)).unwrap();
 let window = StepSize::new(Time::from_base(0.25)).unwrap();
 let policy = ConvergencePolicy::new(1.0e-12, 1.0e-12, 16).unwrap();
@@ -133,12 +141,13 @@ let report = coupling
         &mut second,
         &mut first_input,
         &mut second_input,
-        &policy,
+        [&policy, &policy],
         &mut NoObserver,
     )
     .unwrap();
 
-assert!(report.residual_norm <= report.threshold);
+assert!(report.first.residual_norm <= report.first.threshold);
+assert!(report.second.residual_norm <= report.second.threshold);
 ```
 
 ## Mathematical evidence

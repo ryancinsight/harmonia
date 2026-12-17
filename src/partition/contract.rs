@@ -1,3 +1,5 @@
+use aequitas::Quantity;
+
 use super::Substep;
 
 /// Independently advanced physics partition.
@@ -13,6 +15,12 @@ use super::Substep;
 /// checkpoint does not roll the partition back when `solve_window` returns;
 /// model state may therefore reflect the last attempted evaluation on error.
 pub trait Partition<T> {
+    /// Dimension of the incoming interface quantity.
+    type InputDim;
+
+    /// Dimension of the exported interface quantity.
+    type OutputDim;
+
     /// Partition-specific failure.
     type Error;
 
@@ -44,7 +52,7 @@ pub trait Partition<T> {
         &mut self,
         substep: Substep<T>,
         state: &mut [T],
-        input: &[T],
+        input: &[Quantity<T, Self::InputDim>],
     ) -> Result<(), Self::Error>;
 
     /// Export interface values from the current state into `output`.
@@ -52,5 +60,9 @@ pub trait Partition<T> {
     /// # Errors
     ///
     /// Returns the partition's typed export failure.
-    fn export(&self, state: &[T], output: &mut [T]) -> Result<(), Self::Error>;
+    fn export(
+        &self,
+        state: &[T],
+        output: &mut [Quantity<T, Self::OutputDim>],
+    ) -> Result<(), Self::Error>;
 }

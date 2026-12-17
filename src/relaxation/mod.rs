@@ -9,7 +9,7 @@ mod full;
 mod slice;
 
 pub use aitken::AitkenRelaxation;
-pub use contract::Relaxation;
+pub use contract::{MatchesInterfaceDimensions, Relaxation};
 pub use error::{InvalidAitkenRelaxation, InvalidRelaxation, RelaxationError};
 pub use fixed::FixedRelaxation;
 pub use full::FullRelaxation;
