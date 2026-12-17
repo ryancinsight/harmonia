@@ -29,8 +29,10 @@ use super::{FieldError, GridGeometry};
 /// fn pass_intensity<'a>(values: &'a [Intensity<f64>]) {
 ///     let geometry = GridGeometry::try_new(
 ///         [1],
-///         [Length::from_base(1.0)],
-///         [Length::from_base(0.0)],
+///         harmonia::GridPlacement {
+///             spacing: [Length::from_base(1.0)],
+///             origin: [Length::from_base(0.0)],
+///         },
 ///         [[1.0]],
 ///     ).unwrap();
 ///     let time = Instant::new(Time::from_base(0.0)).unwrap();

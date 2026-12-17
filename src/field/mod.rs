@@ -6,4 +6,4 @@ mod geometry;
 
 pub use envelope::FieldEnvelope;
 pub use error::FieldError;
-pub use geometry::GridGeometry;
+pub use geometry::{GridGeometry, GridPlacement};
