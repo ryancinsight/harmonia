@@ -6,6 +6,25 @@ use gaia_cartesian::{GridFrameError, OrthonormalGridFrame};
 
 use super::FieldError;
 
+/// Spacing and origin for one grid.
+///
+/// The fields are named because spacing is a displacement and origin is an
+/// absolute world-space position. Passing the two arrays in either order to
+/// [`GridGeometry::try_new`] does not compile.
+///
+/// `origin` stays an Aequitas [`Length`] until affine positions exist.
+/// TODO(aequitas#212): replace `origin` with the aequitas affine position.
+/// `Length` is the closest typed form available in aequitas 0.11.0.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GridPlacement<T, const RANK: usize> {
+    /// Positive displacement between adjacent grid planes on each axis.
+    pub spacing: [Length<T>; RANK],
+    /// World-space position of grid index zero on each axis.
+    ///
+    /// TODO(aequitas#212): this is an affine position, not a displacement.
+    pub origin: [Length<T>; RANK],
+}
+
 /// Validated shape and coordinate frame for a Cartesian physical field.
 ///
 /// `direction[row][column]` is the cosine of grid axis `row` with world axis
@@ -31,17 +50,31 @@ where
     /// bound is a construction-time validity threshold, not a numerical result
     /// tolerance.
     ///
+    /// `placement.spacing` is the displacement and `placement.origin` is the
+    /// world-space position. Supplying those two arrays as adjacent arguments
+    /// does not compile:
+    ///
+    /// ```compile_fail
+    /// use aequitas::systems::si::quantities::Length;
+    /// use harmonia::GridGeometry;
+    /// let spacing = [Length::from_base(0.5_f64)];
+    /// let origin = [Length::from_base(10.0_f64)];
+    /// let _swapped = GridGeometry::try_new([2], origin, spacing, [[1.0]]);
+    /// ```
+    ///
     /// # Errors
     ///
     /// Returns a [`FieldError`] when the rank, extents, spacing, origin,
     /// direction matrix, or checked value-count product is invalid.
     pub fn try_new(
         shape: [usize; RANK],
-        spacing: [Length<T>; RANK],
-        origin: [Length<T>; RANK],
+        placement: GridPlacement<T, RANK>,
         direction: [[T; RANK]; RANK],
     ) -> Result<Self, FieldError> {
-        OrthonormalGridFrame::try_new(shape, spacing, origin, direction)
+        // TODO(aequitas#212): `placement.origin` is an affine position. Gaia
+        // Cartesian 0.3 still stores it as `Length`, which is the closest
+        // typed form until that crate adopts the aequitas position.
+        OrthonormalGridFrame::try_new(shape, placement.spacing, placement.origin, direction)
             .map(|frame| Self { frame })
             .map_err(|error| match error {
                 GridFrameError::ZeroRank => FieldError::ZeroRank,

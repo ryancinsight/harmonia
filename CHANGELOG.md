@@ -16,8 +16,15 @@ All notable changes to Harmonia are documented in this file.
   `Transfer<T, DIn, DOut>` carries those dimensions, so an identity transfer
   cannot connect different quantities. `AitkenRelaxation<T, DFirst, DSecond>`
   takes one absolute residual tolerance per interface quantity.
+- [major] `GridGeometry::try_new` takes a `GridPlacement` with named
+  `spacing` and `origin` fields. The two arrays can no longer be swapped as
+  adjacent arguments. `origin` remains an Aequitas `Length` until
+  [aequitas#212](https://github.com/ryancinsight/aequitas/issues/212) provides
+  an affine position; that row is marked `TODO(aequitas#212)`. Direction
+  cosines stay a scalar matrix because aequitas does not yet own that type.
 - Callers of `harmonia-coupling` 0.2 move with this release. `CFDrs` and
-  `ares` declare the package and need these signatures when they adopt 0.3.0.
+  `ares` declare the package and need these signatures, including
+  `GridPlacement { spacing, origin }`, when they adopt 0.3.0.
 
 ## 0.2.0 — Unreleased
 

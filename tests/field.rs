@@ -11,7 +11,14 @@ use std::alloc::System;
 
 use aequitas::Quantity;
 use aequitas::systems::si::{dimensions, quantities::Length};
-use harmonia::{FieldEnvelope, FieldError, GridGeometry};
+use harmonia::{FieldEnvelope, FieldError, GridGeometry, GridPlacement};
+
+fn placed<T: Copy, const RANK: usize>(
+    spacing: [Length<T>; RANK],
+    origin: [Length<T>; RANK],
+) -> GridPlacement<T, RANK> {
+    GridPlacement { spacing, origin }
+}
 use horae::time::Instant;
 use mnemosyne::counting::{AllocationDelta, CountingAllocator, measure};
 use proptest::prelude::*;
@@ -25,8 +32,10 @@ where
 {
     GridGeometry::try_new(
         [2, 2],
-        [Length::from_base(T::ONE), Length::from_base(T::ONE)],
-        [Length::from_base(T::ZERO), Length::from_base(T::ZERO)],
+        placed(
+            [Length::from_base(T::ONE), Length::from_base(T::ONE)],
+            [Length::from_base(T::ZERO), Length::from_base(T::ZERO)],
+        ),
         [[T::ONE, T::ZERO], [T::ZERO, T::ONE]],
     )
     .expect("invariant: identity geometry is valid")
@@ -67,14 +76,13 @@ fn rejects_invalid_geometry_and_value_count() {
     let origin = [Length::from_base(0.0), Length::from_base(0.0)];
 
     assert_eq!(
-        GridGeometry::try_new([0, 2], spacing, origin, identity),
+        GridGeometry::try_new([0, 2], placed(spacing, origin), identity),
         Err(FieldError::ZeroExtent { axis: 0 })
     );
     assert_eq!(
         GridGeometry::try_new(
             [2, 2],
-            [Length::from_base(0.0), Length::from_base(1.0)],
-            origin,
+            placed([Length::from_base(0.0), Length::from_base(1.0)], origin),
             identity,
         ),
         Err(FieldError::InvalidSpacing { axis: 0 })
@@ -82,8 +90,7 @@ fn rejects_invalid_geometry_and_value_count() {
     assert_eq!(
         GridGeometry::try_new(
             [2, 2],
-            [Length::from_base(-1.0), Length::from_base(1.0)],
-            origin,
+            placed([Length::from_base(-1.0), Length::from_base(1.0)], origin),
             identity,
         ),
         Err(FieldError::InvalidSpacing { axis: 0 })
@@ -91,8 +98,10 @@ fn rejects_invalid_geometry_and_value_count() {
     assert_eq!(
         GridGeometry::try_new(
             [2, 2],
-            [Length::from_base(f64::INFINITY), Length::from_base(1.0)],
-            origin,
+            placed(
+                [Length::from_base(f64::INFINITY), Length::from_base(1.0)],
+                origin,
+            ),
             identity,
         ),
         Err(FieldError::InvalidSpacing { axis: 0 })
@@ -100,14 +109,16 @@ fn rejects_invalid_geometry_and_value_count() {
     assert_eq!(
         GridGeometry::try_new(
             [2, 2],
-            spacing,
-            [Length::from_base(f64::NAN), Length::from_base(0.0)],
+            placed(
+                spacing,
+                [Length::from_base(f64::NAN), Length::from_base(0.0)],
+            ),
             identity,
         ),
         Err(FieldError::NonFiniteOrigin { axis: 0 })
     );
     assert_eq!(
-        GridGeometry::try_new([2, 2], spacing, origin, [[1.0, 0.0], [0.25, 1.0]],),
+        GridGeometry::try_new([2, 2], placed(spacing, origin), [[1.0, 0.0], [0.25, 1.0]],),
         Err(FieldError::NonOrthonormalDirection { row: 0, column: 1 })
     );
 
@@ -132,8 +143,10 @@ fn rejects_non_finite_direction_and_shape_overflow() {
     assert_eq!(
         GridGeometry::try_new(
             [1, 1],
-            [Length::from_base(1.0), Length::from_base(1.0)],
-            [Length::from_base(0.0), Length::from_base(0.0)],
+            placed(
+                [Length::from_base(1.0), Length::from_base(1.0)],
+                [Length::from_base(0.0), Length::from_base(0.0)],
+            ),
             [[f64::INFINITY, 0.0], [0.0, 1.0]],
         ),
         Err(FieldError::NonFiniteDirection { row: 0, column: 0 })
@@ -141,8 +154,10 @@ fn rejects_non_finite_direction_and_shape_overflow() {
     assert_eq!(
         GridGeometry::try_new(
             [usize::MAX, 2],
-            [Length::from_base(1.0), Length::from_base(1.0)],
-            [Length::from_base(0.0), Length::from_base(0.0)],
+            placed(
+                [Length::from_base(1.0), Length::from_base(1.0)],
+                [Length::from_base(0.0), Length::from_base(0.0)],
+            ),
             [[1.0, 0.0], [0.0, 1.0]],
         ),
         Err(FieldError::ShapeOverflow)
@@ -165,8 +180,10 @@ fn compatible_frames_require_exact_metadata_and_time() {
 
     let changed_geometry = GridGeometry::try_new(
         [2, 2],
-        [Length::from_base(2.0), Length::from_base(1.0)],
-        [Length::from_base(0.0), Length::from_base(0.0)],
+        placed(
+            [Length::from_base(2.0), Length::from_base(1.0)],
+            [Length::from_base(0.0), Length::from_base(0.0)],
+        ),
         [[1.0, 0.0], [0.0, 1.0]],
     )
     .expect("invariant: changed spacing remains valid");
@@ -195,8 +212,10 @@ fn rotated_frame_is_orthonormal_and_metadata_round_trips() {
     let direction = [[0.0_f64, -1.0], [1.0, 0.0]];
     let frame = GridGeometry::try_new(
         [2, 2],
-        [Length::from_base(0.5), Length::from_base(0.75)],
-        [Length::from_base(1.0), Length::from_base(-2.0)],
+        placed(
+            [Length::from_base(0.5), Length::from_base(0.75)],
+            [Length::from_base(1.0), Length::from_base(-2.0)],
+        ),
         direction,
     )
     .expect("invariant: quarter-turn direction is orthonormal");
@@ -220,8 +239,10 @@ fn compatible_frames_report_shape_origin_and_direction_mismatches() {
 
     let shape = GridGeometry::try_new(
         [1, 4],
-        [Length::from_base(1.0), Length::from_base(1.0)],
-        [Length::from_base(0.0), Length::from_base(0.0)],
+        placed(
+            [Length::from_base(1.0), Length::from_base(1.0)],
+            [Length::from_base(0.0), Length::from_base(0.0)],
+        ),
         [[1.0, 0.0], [0.0, 1.0]],
     )
     .expect("invariant: changed shape remains valid");
@@ -238,8 +259,10 @@ fn compatible_frames_report_shape_origin_and_direction_mismatches() {
 
     let origin = GridGeometry::try_new(
         [2, 2],
-        [Length::from_base(1.0), Length::from_base(1.0)],
-        [Length::from_base(0.0), Length::from_base(1.0)],
+        placed(
+            [Length::from_base(1.0), Length::from_base(1.0)],
+            [Length::from_base(0.0), Length::from_base(1.0)],
+        ),
         [[1.0, 0.0], [0.0, 1.0]],
     )
     .expect("invariant: changed origin remains valid");
@@ -252,8 +275,10 @@ fn compatible_frames_report_shape_origin_and_direction_mismatches() {
 
     let direction = GridGeometry::try_new(
         [2, 2],
-        [Length::from_base(1.0), Length::from_base(1.0)],
-        [Length::from_base(0.0), Length::from_base(0.0)],
+        placed(
+            [Length::from_base(1.0), Length::from_base(1.0)],
+            [Length::from_base(0.0), Length::from_base(0.0)],
+        ),
         [[0.0, -1.0], [1.0, 0.0]],
     )
     .expect("invariant: rotated direction remains valid");
@@ -265,14 +290,47 @@ fn compatible_frames_report_shape_origin_and_direction_mismatches() {
     );
 }
 
+#[test]
+fn named_placement_keeps_the_filed_cell_coordinates() {
+    use aequitas::systems::si::units::Millimeter;
+
+    let mm = Length::from_unit::<Millimeter>;
+    let geometry = GridGeometry::try_new(
+        [2, 3],
+        GridPlacement {
+            spacing: [mm(0.5_f64), mm(0.5_f64)],
+            origin: [mm(10.0_f64), mm(10.0_f64)],
+        },
+        [[1.0_f64, 0.0], [0.0, 1.0]],
+    )
+    .expect("a 0.5 mm grid at a 10 mm origin is valid");
+
+    assert_eq!(
+        geometry.spacing()[0].into_base().to_bits(),
+        mm(0.5_f64).into_base().to_bits()
+    );
+    assert_eq!(
+        geometry.origin()[0].into_base().to_bits(),
+        mm(10.0_f64).into_base().to_bits()
+    );
+    // Identity direction: world = origin + index * spacing. Cell (1, 2) is
+    // (10.5, 11.0) mm, the coordinates from the filed example.
+    let x = *geometry.origin()[0].as_base() + *geometry.spacing()[0].as_base();
+    let y = *geometry.origin()[1].as_base() + 2.0_f64 * *geometry.spacing()[1].as_base();
+    assert_eq!(x.to_bits(), mm(10.5_f64).into_base().to_bits());
+    assert_eq!(y.to_bits(), mm(11.0_f64).into_base().to_bits());
+}
+
 proptest! {
     #[test]
     fn positive_shape_product_is_preserved(first in 1_usize..8, second in 1_usize..8) {
         let shape = [first, second];
         let frame = GridGeometry::try_new(
             shape,
-            [Length::from_base(1.0), Length::from_base(1.0)],
-            [Length::from_base(0.0), Length::from_base(0.0)],
+            placed(
+                [Length::from_base(1.0), Length::from_base(1.0)],
+                [Length::from_base(0.0), Length::from_base(0.0)],
+            ),
             [[1.0, 0.0], [0.0, 1.0]],
         ).expect("generated positive shape and identity frame are valid");
         prop_assert_eq!(frame.value_count(), first * second);
