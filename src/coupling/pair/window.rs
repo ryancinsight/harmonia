@@ -13,7 +13,6 @@ use super::CouplingError;
 pub(super) struct WindowSchedule<T, const SUBSTEPS: usize> {
     span: StepSize<T>,
     endpoint: Instant<T>,
-    ratio: u32,
 }
 
 impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
@@ -29,17 +28,11 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         let plan = SubcyclePlan::<SUBSTEPS>::new().map_err(WindowStepError::Subcycle)?;
         // Preserve the provider's explicit child-duration underflow error.
         plan.child_step(span).map_err(WindowStepError::Subcycle)?;
-        let ratio = u32::try_from(plan.ratio())
-            .map_err(|_| WindowStepError::Subcycle(SubcycleError::RatioTooLarge))?;
         let endpoint = endpoint.map_err(WindowStepError::Time)?;
         let span = endpoint
             .duration_since(start)
             .map_err(WindowStepError::Time)?;
-        let schedule = Self {
-            span,
-            endpoint,
-            ratio,
-        };
+        let schedule = Self { span, endpoint };
         schedule.replay(partition, start, state, input)?;
         Ok(schedule)
     }
@@ -61,9 +54,11 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         let mut cursor = start;
         let first = *start.as_time().as_base();
         let span = *self.span.as_time().as_base();
-        let inverse_ratio = f64::from(self.ratio).recip();
-        for (index, ordinal) in (0..SUBSTEPS).zip(1..=self.ratio) {
-            let next = if ordinal == self.ratio {
+        let ratio = u32::try_from(SUBSTEPS)
+            .map_err(|_| WindowStepError::Subcycle(SubcycleError::RatioTooLarge))?;
+        let inverse_ratio = f64::from(ratio).recip();
+        for (index, ordinal) in (0..SUBSTEPS).zip(1..=ratio) {
+            let next = if ordinal == ratio {
                 self.endpoint
             } else {
                 // Round each boundary from the original start, never from
@@ -72,10 +67,12 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
                 Instant::new(Time::from_base(first + span * fraction))
                     .map_err(WindowStepError::Time)?
             };
-            if next <= cursor {
-                return Err(WindowStepError::Time(TimeError::NoProgress));
-            }
-            let size = next.duration_since(cursor).map_err(WindowStepError::Time)?;
+            let size = next.duration_since(cursor).map_err(|error| {
+                WindowStepError::Time(match error {
+                    TimeError::NonPositiveStep => TimeError::NoProgress,
+                    other => other,
+                })
+            })?;
             partition
                 .advance(Substep::new(cursor, size, index, SUBSTEPS), state, input)
                 .map_err(WindowStepError::Partition)?;
