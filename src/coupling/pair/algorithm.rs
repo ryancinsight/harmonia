@@ -131,6 +131,11 @@ where
     /// evaluation; partition checkpoints guarantee repeatable iterations, not
     /// rollback after the call returns.
     ///
+    /// Both partitions span the same rounded endpoint. Substep durations
+    /// are differences of consecutive representable instants, not repeated
+    /// nominal durations. If adjacent boundaries round to the same instant,
+    /// the solve returns a time-resolution error rather than a zero step.
+    ///
     /// Every valid call begins a new relaxation window after slice validation.
     /// Stateful relaxation policies retain history only between iterations of
     /// that window.
