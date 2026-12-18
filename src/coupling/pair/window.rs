@@ -1,4 +1,4 @@
-use aequitas::Quantity;
+use aequitas::{Quantity, systems::si::quantities::Time};
 use eunomia::RealField;
 use horae::{
     subcycling::{SubcycleError, SubcyclePlan},
@@ -9,10 +9,11 @@ use crate::{Partition, Substep};
 
 use super::CouplingError;
 
-/// Validated timing shared by the fixed-point evaluations of one partition.
+/// Compact timing shared by fixed-point evaluations of one partition.
 pub(super) struct WindowSchedule<T, const SUBSTEPS: usize> {
-    child: StepSize<T>,
-    last: StepSize<T>,
+    span: StepSize<T>,
+    endpoint: Instant<T>,
+    ratio: u32,
 }
 
 impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
@@ -26,17 +27,21 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         input: &[Quantity<T, P::InputDim>],
     ) -> Result<Self, WindowStepError<P::Error>> {
         let plan = SubcyclePlan::<SUBSTEPS>::new().map_err(WindowStepError::Subcycle)?;
-        let child = plan.child_step(span).map_err(WindowStepError::Subcycle)?;
+        // Preserve the provider's explicit child-duration underflow error.
+        plan.child_step(span).map_err(WindowStepError::Subcycle)?;
+        let ratio = u32::try_from(plan.ratio())
+            .map_err(|_| WindowStepError::Subcycle(SubcycleError::RatioTooLarge))?;
         let endpoint = endpoint.map_err(WindowStepError::Time)?;
-        let cursor = Self::advance_regular(partition, start, child, state, input)?;
-        let last = endpoint
-            .duration_since(cursor)
+        let span = endpoint
+            .duration_since(start)
             .map_err(WindowStepError::Time)?;
-        // Validate the clock before the callback. Replay uses the same
-        // cursor and size, so it can reuse this successful check.
-        cursor.advance(last).map_err(WindowStepError::Time)?;
-        Self::advance_final(partition, cursor, last, state, input)?;
-        Ok(Self { child, last })
+        let schedule = Self {
+            span,
+            endpoint,
+            ratio,
+        };
+        schedule.replay(partition, start, state, input)?;
+        Ok(schedule)
     }
 
     #[inline]
@@ -47,42 +52,36 @@ impl<T: RealField, const SUBSTEPS: usize> WindowSchedule<T, SUBSTEPS> {
         state: &mut [T],
         input: &[Quantity<T, P::InputDim>],
     ) -> Result<(), WindowStepError<P::Error>> {
-        let cursor = Self::advance_regular(partition, start, self.child, state, input)?;
-        Self::advance_final(partition, cursor, self.last, state, input)
-    }
+        if SUBSTEPS == 1 {
+            return partition
+                .advance(Substep::new(start, self.span, 0, 1), state, input)
+                .map_err(WindowStepError::Partition);
+        }
 
-    fn advance_regular<P: Partition<T>>(
-        partition: &mut P,
-        mut cursor: Instant<T>,
-        child: StepSize<T>,
-        state: &mut [T],
-        input: &[Quantity<T, P::InputDim>],
-    ) -> Result<Instant<T>, WindowStepError<P::Error>> {
-        for index in 0..SUBSTEPS.saturating_sub(1) {
-            let next = cursor.advance(child).map_err(WindowStepError::Time)?;
+        let mut cursor = start;
+        let first = *start.as_time().as_base();
+        let span = *self.span.as_time().as_base();
+        let inverse_ratio = f64::from(self.ratio).recip();
+        for (index, ordinal) in (0..SUBSTEPS).zip(1..=self.ratio) {
+            let next = if ordinal == self.ratio {
+                self.endpoint
+            } else {
+                // Round each boundary from the original start, never from
+                // the previous rounded boundary. Sizes come from that grid.
+                let fraction = T::from_f64(f64::from(ordinal) * inverse_ratio);
+                Instant::new(Time::from_base(first + span * fraction))
+                    .map_err(WindowStepError::Time)?
+            };
+            if next <= cursor {
+                return Err(WindowStepError::Time(TimeError::NoProgress));
+            }
+            let size = next.duration_since(cursor).map_err(WindowStepError::Time)?;
             partition
-                .advance(Substep::new(cursor, child, index, SUBSTEPS), state, input)
+                .advance(Substep::new(cursor, size, index, SUBSTEPS), state, input)
                 .map_err(WindowStepError::Partition)?;
             cursor = next;
         }
-        Ok(cursor)
-    }
-
-    fn advance_final<P: Partition<T>>(
-        partition: &mut P,
-        cursor: Instant<T>,
-        last: StepSize<T>,
-        state: &mut [T],
-        input: &[Quantity<T, P::InputDim>],
-    ) -> Result<(), WindowStepError<P::Error>> {
-        let final_index = SUBSTEPS.saturating_sub(1);
-        partition
-            .advance(
-                Substep::new(cursor, last, final_index, SUBSTEPS),
-                state,
-                input,
-            )
-            .map_err(WindowStepError::Partition)
+        Ok(())
     }
 }
 
