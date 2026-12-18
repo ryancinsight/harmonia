@@ -143,6 +143,28 @@ fn large_f32_start_uses_one_span_for_coarse_and_fine_partitions() {
 }
 
 #[test]
+fn signed_f32_window_allows_rounding_when_a_partition_integrates_durations() {
+    // This window crosses zero. The constant-derivative partition sums
+    // rounded durations; that is not the schedule's stored endpoint.
+    let start = f32::from_bits(0xc490_a94b);
+    let requested = f32::from_bits(0x4688_abf7);
+    let endpoint = f32::from_bits(0x467f_42c5);
+    assert_eq!((start + requested).to_bits(), endpoint.to_bits());
+    let (result, values) = solve_large_f32::<2>(start, requested);
+    result.expect("both steps advance through the signed window");
+    let [fine, coarse, first_exchange, second_exchange] = values;
+    assert_eq!(coarse.to_bits(), 0x4688_abf7);
+    assert_eq!(fine.to_bits(), 0x4688_abf8);
+    assert_eq!(first_exchange.to_bits(), coarse.to_bits());
+    assert_eq!(second_exchange.to_bits(), fine.to_bits());
+    // Independently determined midpoint and final duration. Even adding
+    // just that single rounded duration to its midpoint can differ by 1 ULP.
+    let midpoint = f32::from_bits(0x45ed_2d9b);
+    let last_size = f32::from_bits(0x4608_abf8);
+    assert_eq!((midpoint + last_size).to_bits(), 0x467f_42c6);
+}
+
+#[test]
 fn unresolved_f32_subcycle_rejects_without_committing_caller_buffers() {
     // The rounded endpoint is three ticks away. Ten strictly increasing
     // substeps are not representable, even though the one-step plan works.

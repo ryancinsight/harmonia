@@ -102,16 +102,19 @@ no runtime branch. Validation is Horae's: `SubcyclePlan<N>` rejects `N = 0` and
 any `N` beyond `u32::MAX`, and derives the child step as \\(\Delta t\\) scaled by
 the representable reciprocal of \\(N\\).
 
-That reciprocal is generally not exact, so \\(N\\) applications of the child step
-do not sum bit-exactly to \\(\Delta t\\). Harmonia does not let the drift
-accumulate into the window: the first \\(N-1\\) substeps use Horae's child step
-and the last one is the typed duration from the running cursor to the window
-endpoint. The final advance therefore lands on the endpoint exactly, whatever the
-rounding did in between.
+Horae's child duration is a validation check, not a repeated increment.
+Harmonia rounds the shared endpoint once in the selected scalar type. Each
+partition computes the interior boundaries from the original start and
+fractions of the effective span. The duration handed to a partition is the
+difference of its two adjacent boundaries. If any boundary fails to advance,
+the solve returns a typed timing error without committing the caller's buffers.
 
-The solver computes the shared endpoint once per window. Each partition's
-first evaluation validates the child and final steps for replay. Preparation
-errors are reported at the affected partition's advance stage.
+The last stored boundary is exactly the shared representable endpoint.
+A partition that independently adds the rounded duration to its start,
+or sums its substep durations, can still round differently. For example,
+a binary32 window crossing zero can reconstruct a boundary one ULP away
+from the stored value. The solver does not feed that reconstruction back
+into its schedule.
 
 Each call receives a `Substep<T>` carrying the start instant, the positive step
 size, the zero-based index, and the total count — enough for a partition to know

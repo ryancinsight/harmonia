@@ -118,12 +118,19 @@ the scaled update and raw defect; the solve must exhaust its budget.
 
 ### Subcycle endpoint invariant
 
-Each partition receives exactly its const-generic number of positive substeps.
-The first `N-1` use Horae's derived child step. The final substep is the typed
-duration from the accumulated instant to the exact window endpoint. Thus no
-substep starts beyond the endpoint and the final advance ends at that endpoint,
-subject to the scalar arithmetic contract. Differential tests compare
-specializations on systems whose exact result is subdivision-invariant.
+Each partition targets its const-generic number of positive substeps.
+Horae validates the count and requested child duration. Harmonia computes a
+shared representable endpoint once and derives each interior boundary from
+the original start and the effective span, not by advancing the previous
+rounded boundary. Each substep's start is the preceding boundary and its
+duration is the typed difference to the next one. The final stored boundary
+is the shared endpoint. A grid that cannot advance reports a typed error.
+
+Reconstructing a boundary by adding a rounded duration to a start, or summing
+all durations inside a partition, can incur ordinary scalar rounding. The
+contract is a shared boundary grid without cumulative clock drift, not
+bit-exact independent integration. Differential tests cover
+subdivision-invariant systems and signed windows that cross zero.
 
 ### Metric range invariant
 
