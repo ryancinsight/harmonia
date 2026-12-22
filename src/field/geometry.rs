@@ -31,7 +31,8 @@ pub struct GridPlacement<T, const RANK: usize> {
 /// `column`. A grid displacement is mapped to world coordinates by multiplying
 /// this matrix by the component-wise spacing-scaled index displacement. The
 /// constructor validates every boundary value once, so consumers can exchange
-/// borrowed values without repeating shape or frame checks.
+/// borrowed values without repeating shape or frame checks. Geometry is
+/// independent of memory order; the field envelope declares it explicitly.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GridGeometry<T, const RANK: usize> {
     frame: OrthonormalGridFrame<T, RANK>,

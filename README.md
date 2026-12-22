@@ -24,14 +24,20 @@ or observer types to Harmonia.
 
 `GridGeometry<T, RANK>` validates cell extents, positive finite SI spacing,
 finite origin coordinates, and direction-cosine orthonormality. A
-`FieldEnvelope<'a, T, D, RANK>` then borrows exactly one Aequitas
+`FieldEnvelope<'a, T, D, RANK, L>` then borrows exactly one Aequitas
 `Quantity<T, D>` per cell and associates the values with a Horae simulation
 instant. The envelope has no allocation or value copy, while `D` prevents a
 consumer that accepts an intensity field from receiving a volumetric power
-density field.
+density field. The required `RowMajor` or `ColumnMajor` constructor marker
+fixes which slot holds each cell. For shape `[n0, n1]`, row-major (C order)
+uses slot `i * n1 + j` and column-major (Fortran order) uses `j * n0 + i`.
+The convention extends across all axes; there is no implicit default. The
+caller must supply matching contiguous storage and explicitly convert other
+layouts before wrapping.
 
 Geometry compatibility is exact: shape, spacing, origin, direction cosines,
-and simulation time must match before two envelopes are exchanged. Harmonia
+and simulation time must match, and the declared order must agree at compile
+time before two envelopes are exchanged. Harmonia
 owns this orchestration contract; Aequitas remains the single source of truth
 for quantity dimensions. Mesh interpolation, unit conversion, and solver
 source-term adapters remain in the consuming domain packages and are not
