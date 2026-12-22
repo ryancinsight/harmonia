@@ -30,7 +30,9 @@ pub use coupling::{
     CouplingError, CouplingReport, InterfaceSample, PairComponents, PairConstructionError,
     PairIterationState, PairModel, PairObserver, PairWorkspace, PartitionedPair, WorkspaceError,
 };
-pub use field::{FieldEnvelope, FieldError, GridGeometry, GridPlacement};
+pub use field::{
+    ColumnMajor, FieldEnvelope, FieldError, FieldOrder, GridGeometry, GridPlacement, RowMajor,
+};
 pub use partition::{Partition, Substep};
 pub use relaxation::{
     AitkenRelaxation, FixedRelaxation, FullRelaxation, InvalidAitkenRelaxation, InvalidRelaxation,

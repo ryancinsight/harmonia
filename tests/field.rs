@@ -11,7 +11,7 @@ use std::alloc::System;
 
 use aequitas::Quantity;
 use aequitas::systems::si::{dimensions, quantities::Length};
-use harmonia::{FieldEnvelope, FieldError, GridGeometry, GridPlacement};
+use harmonia::{FieldEnvelope, FieldError, GridGeometry, GridPlacement, RowMajor};
 
 fn placed<T: Copy, const RANK: usize>(
     spacing: [Length<T>; RANK],
@@ -55,6 +55,7 @@ fn valid_envelope_borrows_quantity_values() {
             geometry(),
             Instant::new(aequitas::systems::si::quantities::Time::from_base(0.0))
                 .expect("invariant: zero is finite"),
+            RowMajor,
         )
     });
     let field = field.expect("invariant: value count matches geometry");
@@ -128,6 +129,7 @@ fn rejects_invalid_geometry_and_value_count() {
         geometry(),
         Instant::new(aequitas::systems::si::quantities::Time::from_base(0.0))
             .expect("invariant: zero is finite"),
+        RowMajor,
     );
     assert_eq!(
         result,
@@ -172,9 +174,9 @@ fn compatible_frames_require_exact_metadata_and_time() {
         .expect("invariant: zero is finite");
     let second_time = Instant::new(aequitas::systems::si::quantities::Time::from_base(0.0))
         .expect("invariant: zero is finite");
-    let first = FieldEnvelope::try_new(&first_values, geometry(), first_time)
+    let first = FieldEnvelope::try_new(&first_values, geometry(), first_time, RowMajor)
         .expect("invariant: value count matches geometry");
-    let second = FieldEnvelope::try_new(&second_values, geometry(), second_time)
+    let second = FieldEnvelope::try_new(&second_values, geometry(), second_time, RowMajor)
         .expect("invariant: value count matches geometry");
     assert_eq!(first.validate_compatible(&second), Ok(()));
 
@@ -187,7 +189,7 @@ fn compatible_frames_require_exact_metadata_and_time() {
         [[1.0, 0.0], [0.0, 1.0]],
     )
     .expect("invariant: changed spacing remains valid");
-    let changed = FieldEnvelope::try_new(&second_values, changed_geometry, second_time)
+    let changed = FieldEnvelope::try_new(&second_values, changed_geometry, second_time, RowMajor)
         .expect("invariant: value count matches geometry");
     assert_eq!(
         first.validate_compatible(&changed),
@@ -199,6 +201,7 @@ fn compatible_frames_require_exact_metadata_and_time() {
         geometry(),
         Instant::new(aequitas::systems::si::quantities::Time::from_base(1.0))
             .expect("invariant: one is finite"),
+        RowMajor,
     )
     .expect("invariant: value count matches geometry");
     assert_eq!(
@@ -234,7 +237,7 @@ fn compatible_frames_report_shape_origin_and_direction_mismatches() {
     let values = [Quantity::<f64, dimensions::Intensity>::from_base(1.0); 4];
     let time = Instant::new(aequitas::systems::si::quantities::Time::from_base(0.0))
         .expect("invariant: zero is finite");
-    let first = FieldEnvelope::try_new(&values, geometry(), time)
+    let first = FieldEnvelope::try_new(&values, geometry(), time, RowMajor)
         .expect("invariant: value count matches geometry");
 
     let shape = GridGeometry::try_new(
@@ -246,7 +249,7 @@ fn compatible_frames_report_shape_origin_and_direction_mismatches() {
         [[1.0, 0.0], [0.0, 1.0]],
     )
     .expect("invariant: changed shape remains valid");
-    let shape_field = FieldEnvelope::try_new(&values, shape, time)
+    let shape_field = FieldEnvelope::try_new(&values, shape, time, RowMajor)
         .expect("invariant: changed shape preserves value count");
     assert_eq!(
         first.validate_compatible(&shape_field),
@@ -266,7 +269,7 @@ fn compatible_frames_report_shape_origin_and_direction_mismatches() {
         [[1.0, 0.0], [0.0, 1.0]],
     )
     .expect("invariant: changed origin remains valid");
-    let origin_field = FieldEnvelope::try_new(&values, origin, time)
+    let origin_field = FieldEnvelope::try_new(&values, origin, time, RowMajor)
         .expect("invariant: changed origin preserves value count");
     assert_eq!(
         first.validate_compatible(&origin_field),
@@ -282,7 +285,7 @@ fn compatible_frames_report_shape_origin_and_direction_mismatches() {
         [[0.0, -1.0], [1.0, 0.0]],
     )
     .expect("invariant: rotated direction remains valid");
-    let direction_field = FieldEnvelope::try_new(&values, direction, time)
+    let direction_field = FieldEnvelope::try_new(&values, direction, time, RowMajor)
         .expect("invariant: changed direction preserves value count");
     assert_eq!(
         first.validate_compatible(&direction_field),

@@ -22,6 +22,9 @@ All notable changes to Harmonia are documented in this file.
   [aequitas#212](https://github.com/ryancinsight/aequitas/issues/212) provides
   an affine position; that row is marked `TODO(aequitas#212)`. Direction
   cosines stay a scalar matrix because aequitas does not yet own that type.
+- [major] `FieldEnvelope` requires an explicit dense `RowMajor` or
+  `ColumnMajor` marker; compatibility is only available for the same declared
+  order. No implicit order, value copy, allocation, or runtime layout field.
 - Callers of `harmonia-coupling` 0.2 move with this release. `CFDrs` and
   `ares` declare the package and need these signatures, including
   `GridPlacement { spacing, origin }`, when they adopt 0.3.0.
