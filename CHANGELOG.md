@@ -2,6 +2,12 @@
 
 All notable changes to Harmonia are documented in this file.
 
+## 0.4.0
+
+- Align the coupling interfaces with Athena Core 0.9, Eunomia 0.14,
+  Aequitas 0.14, Gaia Cartesian 0.7 and Horae Time 0.10 for CFDrs.
+  Consumers should use the same provider versions for shared types.
+
 ## 0.3.0 — Unreleased
 
 ### Changed
