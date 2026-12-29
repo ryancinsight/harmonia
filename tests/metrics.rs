@@ -24,7 +24,12 @@ where
     // One unit of time gives F(0) = (4u, 3u). Each interface carries one
     // component; their separate norms replace the old stacked 5u.
     let mut values = Scaffold::new(zero, zero);
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(zero), RelativeTolerance::from_ratio(zero), 1).expect("valid exact policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(zero),
+        RelativeTolerance::from_ratio(zero),
+        1,
+    )
+    .expect("valid exact policy");
     let result = solve_linear_pair::<T, 1, 1>(first, second, one, &policy, &mut values);
     let Err(CouplingError::NotConverged {
         iterations,
@@ -48,7 +53,12 @@ where
 
     // A relative tolerance of one accepts this same defect, and exposes the
     // candidate norm through the threshold rather than just its finiteness.
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(zero), RelativeTolerance::from_ratio(one), 1).expect("valid relative policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(zero),
+        RelativeTolerance::from_ratio(one),
+        1,
+    )
+    .expect("valid relative policy");
     let report = solve_linear_pair::<T, 1, 1>(first, second, one, &policy, &mut values)
         .expect("the finite candidate norm equals the defect norm");
     assert_eq!(report.iterations, 1);
@@ -113,7 +123,12 @@ fn nonfinite_metrics_leave_all_caller_bits_unchanged() {
             values.second_input[0],
         ]
         .map(f64::to_bits);
-        let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 1).expect("valid policy");
+        let policy = ConvergencePolicy::new(
+            AbsoluteTolerance::from_residual_units(0.0),
+            RelativeTolerance::from_ratio(0.0),
+            1,
+        )
+        .expect("valid policy");
         let result = solve_linear_pair::<f64, 1, 1>(
             LinearPartition {
                 source: first_source,
@@ -144,7 +159,12 @@ fn nonfinite_metrics_leave_all_caller_bits_unchanged() {
 fn check_component_norms<T: RealField>(first: T, second: T) {
     let zero = <T as NumericElement>::ZERO;
     let one = <T as NumericElement>::ONE;
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(zero), RelativeTolerance::from_ratio(one), 1).expect("valid relative policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(zero),
+        RelativeTolerance::from_ratio(one),
+        1,
+    )
+    .expect("valid relative policy");
     let mut values = Scaffold::new(-zero, zero);
     let report = solve_linear_pair::<T, 1, 1>(
         LinearPartition {

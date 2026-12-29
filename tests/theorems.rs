@@ -178,7 +178,12 @@ fn internal_partition_state_replays_one_fixed_map() {
     );
     let mut pair = PartitionedPair::for_model(model).expect("invariant: valid pair dimensions");
     let mut actual = INITIAL_WINDOW;
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 8).expect("invariant: valid policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(0.0),
+        RelativeTolerance::from_ratio(0.0),
+        8,
+    )
+    .expect("invariant: valid policy");
     let first_report = solve_linear_window(&mut pair, &mut actual, &policy);
 
     let stateless_model = PairComponents::new(
@@ -232,7 +237,12 @@ fn contraction_residual_bounds_fixed_point_error() {
     };
     let mut pair = linear_pair::<f64, 2, 3>(first, second);
     let mut scaffold = Scaffold::new(0.4, -0.1);
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(1.0e-12), RelativeTolerance::from_ratio(1.0e-12), 64).expect("invariant: valid policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(1.0e-12),
+        RelativeTolerance::from_ratio(1.0e-12),
+        64,
+    )
+    .expect("invariant: valid policy");
     let mut observer = LastObserver::default();
 
     let report = solve(&mut pair, 0.5, &policy, &mut scaffold, &mut observer)
@@ -270,7 +280,12 @@ fn nonconvergence_is_transactional() {
     let mut first_input = [13.0];
     let mut second_input = [14.0];
     let before = (first_state, second_state, first_input, second_input);
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 1).expect("invariant: one iteration is valid");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(0.0),
+        RelativeTolerance::from_ratio(0.0),
+        1,
+    )
+    .expect("invariant: one iteration is valid");
 
     let result = support::solve_slices(
         &mut pair,
@@ -320,7 +335,12 @@ fn failed_aitken_window_cannot_seed_the_next_window() {
     let workspace = PairWorkspace::for_model(&model).expect("invariant: compatible dimensions");
     let mut pair =
         PartitionedPair::<_, f64, 1, 1>::new(model, workspace).expect("invariant: valid subcycles");
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 2).expect("invariant: two iterations are valid");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(0.0),
+        RelativeTolerance::from_ratio(0.0),
+        2,
+    )
+    .expect("invariant: two iterations are valid");
     let mut first_state = [0.0];
     let mut second_state = [0.0];
     let mut first_input = [0.0];
@@ -377,7 +397,12 @@ fn relaxation_weight_cannot_manufacture_convergence() {
     );
     let workspace = PairWorkspace::for_model(&model).expect("invariant: compatible dimensions");
     let mut pair = PartitionedPair::<_, f64, 1, 1>::new(model, workspace).expect("valid subcycles");
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(1.0e-6), RelativeTolerance::from_ratio(0.0), 2).expect("invariant: valid tolerance");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(1.0e-6),
+        RelativeTolerance::from_ratio(0.0),
+        2,
+    )
+    .expect("invariant: valid tolerance");
     let mut first_state = [0.0];
     let mut second_state = [0.0];
     let mut first_input = [0.0];

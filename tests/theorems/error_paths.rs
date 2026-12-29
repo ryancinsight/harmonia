@@ -63,8 +63,12 @@ impl Caller {
                 OutputDim = aequitas::systems::si::dimensions::Dimensionless,
             >,
     {
-        let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), max_iterations)
-            .expect("invariant: positive iteration budget");
+        let policy = ConvergencePolicy::new(
+            AbsoluteTolerance::from_residual_units(0.0),
+            RelativeTolerance::from_ratio(0.0),
+            max_iterations,
+        )
+        .expect("invariant: positive iteration budget");
         let before = self.bits();
         let [first_state, second_state, first_input, second_input] = &mut self.0;
         let result = super::support::solve_slices(

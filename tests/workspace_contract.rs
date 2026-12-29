@@ -104,7 +104,12 @@ fn validated_matching_workspace_solves_the_coupled_linear_system() {
     let mut second_state = [2.0];
     let mut first_input = [0.0];
     let mut second_input = [0.0];
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(1e-12), RelativeTolerance::from_ratio(1e-12), 100).expect("valid policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(1e-12),
+        RelativeTolerance::from_ratio(1e-12),
+        100,
+    )
+    .expect("valid policy");
 
     let report = solve_raw(
         &mut pair,
@@ -155,7 +160,12 @@ fn foreign_workspace_returns_dimension_error_without_invoking_export() {
         second_input[0],
     ]
     .map(f64::to_bits);
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(1e-12), RelativeTolerance::from_ratio(1e-12), 100).expect("valid policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(1e-12),
+        RelativeTolerance::from_ratio(1e-12),
+        100,
+    )
+    .expect("valid policy");
 
     let outcome = catch_unwind(AssertUnwindSafe(|| {
         solve_raw(

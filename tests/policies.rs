@@ -123,7 +123,12 @@ fn pair_relaxation_retains_state_across_iterations() {
     let workspace = PairWorkspace::for_model(&model).expect("invariant: compatible dimensions");
     let mut pair = PartitionedPair::<_, f64, 1, 1>::new(model, workspace)
         .expect("invariant: positive subcycle ratios");
-    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 2).expect("invariant: valid policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(0.0),
+        RelativeTolerance::from_ratio(0.0),
+        2,
+    )
+    .expect("invariant: valid policy");
     let mut first_state = [0.0];
     let mut second_state = [0.0];
     let mut first_input = [0.0];

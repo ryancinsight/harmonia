@@ -81,20 +81,20 @@ where
             placement.spacing.map(AxisSpacing::from_length),
             direction,
         )
-            .map(|frame| Self { frame })
-            .map_err(|error| match error {
-                GridFrameError::ZeroRank => FieldError::ZeroRank,
-                GridFrameError::ZeroExtent { axis } => FieldError::ZeroExtent { axis },
-                GridFrameError::ShapeOverflow => FieldError::ShapeOverflow,
-                GridFrameError::InvalidSpacing { axis } => FieldError::InvalidSpacing { axis },
-                GridFrameError::NonFiniteOrigin { axis } => FieldError::NonFiniteOrigin { axis },
-                GridFrameError::NonFiniteDirection { row, column } => {
-                    FieldError::NonFiniteDirection { row, column }
-                }
-                GridFrameError::NonOrthonormalDirection { row, column } => {
-                    FieldError::NonOrthonormalDirection { row, column }
-                }
-            })
+        .map(|frame| Self { frame })
+        .map_err(|error| match error {
+            GridFrameError::ZeroRank => FieldError::ZeroRank,
+            GridFrameError::ZeroExtent { axis } => FieldError::ZeroExtent { axis },
+            GridFrameError::ShapeOverflow => FieldError::ShapeOverflow,
+            GridFrameError::InvalidSpacing { axis } => FieldError::InvalidSpacing { axis },
+            GridFrameError::NonFiniteOrigin { axis } => FieldError::NonFiniteOrigin { axis },
+            GridFrameError::NonFiniteDirection { row, column } => {
+                FieldError::NonFiniteDirection { row, column }
+            }
+            GridFrameError::NonOrthonormalDirection { row, column } => {
+                FieldError::NonOrthonormalDirection { row, column }
+            }
+        })
     }
 
     /// Return the number of cells represented by the geometry.

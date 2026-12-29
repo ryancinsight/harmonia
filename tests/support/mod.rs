@@ -431,7 +431,12 @@ mod scaffolding_tests {
             gain: 0.0,
         };
         let mut scaffold = Scaffold::new(0.25_f64, 0.75_f64);
-        let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 4).expect("invariant: valid policy");
+        let policy = ConvergencePolicy::new(
+            AbsoluteTolerance::from_residual_units(0.0),
+            RelativeTolerance::from_ratio(0.0),
+            4,
+        )
+        .expect("invariant: valid policy");
 
         let report = solve_linear_pair::<f64, 2, 3>(first, second, 0.5, &policy, &mut scaffold)
             .expect("constant linear pair converges");
