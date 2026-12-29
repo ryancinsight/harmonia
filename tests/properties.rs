@@ -2,7 +2,7 @@
 
 mod support;
 
-use athena_core::ConvergencePolicy;
+use athena_core::{AbsoluteTolerance, ConvergencePolicy, RelativeTolerance};
 use proptest::prelude::*;
 
 use support::{LinearPartition, Scaffold, euclidean_error, exact_interface, solve_linear_pair};
@@ -20,7 +20,7 @@ proptest! {
         let first = LinearPartition { source: first_source, gain: first_gain };
         let second = LinearPartition { source: second_source, gain: second_gain };
         let mut scaffold = Scaffold::new(first_initial, second_initial);
-        let policy = ConvergencePolicy::new(1.0e-11, 1.0e-11, 64)
+        let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(1.0e-11), RelativeTolerance::from_ratio(1.0e-11), 64)
             .expect("valid policy");
 
         let report = solve_linear_pair::<f64, 2, 3>(first, second, 0.5, &policy, &mut scaffold)

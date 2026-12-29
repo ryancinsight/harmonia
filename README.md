@@ -81,7 +81,7 @@ use aequitas::systems::si::{
     dimensions::Dimensionless as Dimension, quantities::Dimensionless,
 };
 use aequitas::systems::si::quantities::Time;
-use athena_core::{ConvergencePolicy, NoObserver};
+use athena_core::{AbsoluteTolerance, ConvergencePolicy, NoObserver, RelativeTolerance};
 use harmonia::{
     FullRelaxation, IdentityTransfer, PairComponents, PairWorkspace, Partition,
     PartitionedPair, Substep,
@@ -137,7 +137,7 @@ let mut first_input = [Dimensionless::from_base(0.0)];
 let mut second_input = [Dimensionless::from_base(0.0)];
 let start = Instant::new(Time::from_base(0.0)).unwrap();
 let window = StepSize::new(Time::from_base(0.25)).unwrap();
-let policy = ConvergencePolicy::new(1.0e-12, 1.0e-12, 16).unwrap();
+let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(1.0e-12), RelativeTolerance::from_ratio(1.0e-12), 16).unwrap();
 
 let report = coupling
     .solve_window(

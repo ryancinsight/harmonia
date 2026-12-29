@@ -52,7 +52,12 @@ fn rejected_workspace_preserves_existing_aitken_history() {
         second_input[0],
     ]
     .map(f64::to_bits);
-    let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(1e-12),
+        RelativeTolerance::from_ratio(1e-12),
+        100,
+    )
+    .expect("valid policy");
     let result = super::solve_raw(
         &mut pair,
         instant(),
@@ -123,7 +128,12 @@ fn replacement_model_is_rechecked_and_the_pair_recovers_after_rejection() {
     let (mut first_state, mut second_state, mut first_input, mut second_input) =
         ([1.0], [2.0], [0.0], [0.0]);
     let before = (first_state, second_state, first_input, second_input);
-    let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(1e-12),
+        RelativeTolerance::from_ratio(1e-12),
+        100,
+    )
+    .expect("valid policy");
     let result = super::solve_raw(
         &mut pair,
         instant(),
@@ -208,7 +218,12 @@ fn transfer_destination_is_rechecked_after_partition_callbacks() {
         let (mut first_state, mut second_state, mut first_input, mut second_input) =
             ([1.0], [2.0], [3.0], [4.0]);
         let before = (first_state, second_state, first_input, second_input);
-        let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
+        let policy = ConvergencePolicy::new(
+            AbsoluteTolerance::from_residual_units(1e-12),
+            RelativeTolerance::from_ratio(1e-12),
+            100,
+        )
+        .expect("valid policy");
         let result = catch_unwind(AssertUnwindSafe(|| {
             super::solve_raw(
                 &mut pair,
@@ -294,7 +309,12 @@ fn every_foreign_workspace_dimension_is_rejected_before_partition_callbacks() {
             first_input.clone(),
             second_input.clone(),
         );
-        let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
+        let policy = ConvergencePolicy::new(
+            AbsoluteTolerance::from_residual_units(1e-12),
+            RelativeTolerance::from_ratio(1e-12),
+            100,
+        )
+        .expect("valid policy");
         let result = super::solve_raw(
             &mut pair,
             instant(),
@@ -341,7 +361,12 @@ fn incompatible_transfer_declarations_are_rejected_before_partition_callbacks() 
         let (mut first_state, mut second_state, mut first_input, mut second_input) =
             ([1.0], [2.0], [3.0], [4.0]);
         let before = (first_state, second_state, first_input, second_input);
-        let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
+        let policy = ConvergencePolicy::new(
+            AbsoluteTolerance::from_residual_units(1e-12),
+            RelativeTolerance::from_ratio(1e-12),
+            100,
+        )
+        .expect("valid policy");
         let result = super::solve_raw(
             &mut pair,
             instant(),
@@ -398,7 +423,12 @@ fn short_transfer_results_are_typed_errors_and_keep_caller_values() {
             first_input.clone(),
             second_input.clone(),
         );
-        let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
+        let policy = ConvergencePolicy::new(
+            AbsoluteTolerance::from_residual_units(1e-12),
+            RelativeTolerance::from_ratio(1e-12),
+            100,
+        )
+        .expect("valid policy");
         let result = catch_unwind(AssertUnwindSafe(|| {
             super::solve_raw(
                 &mut pair,
@@ -447,7 +477,12 @@ fn compatible_replication_transfer_solves_the_linear_system() {
         PartitionedPair::<_, f64, 1, 1>::new(model, workspace).expect("positive subcycles");
     let (mut first_state, mut second_state, mut first_input, mut second_input) =
         ([1.0], [2.0, -1.0, 5.0], [0.0, 0.0], [0.0]);
-    let policy = ConvergencePolicy::new(1e-12, 1e-12, 100).expect("valid policy");
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(1e-12),
+        RelativeTolerance::from_ratio(1e-12),
+        100,
+    )
+    .expect("valid policy");
     let report = super::solve_raw(
         &mut pair,
         instant(),

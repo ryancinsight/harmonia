@@ -15,7 +15,7 @@ use core::convert::Infallible;
 
 use aequitas::systems::si::quantities::Time;
 use aequitas::systems::si::{dimensions::Dimensionless as Dimension, quantities::Dimensionless};
-use athena_core::{ConvergencePolicy, NoObserver};
+use athena_core::{AbsoluteTolerance, ConvergencePolicy, NoObserver, RelativeTolerance};
 use harmonia::{
     FullRelaxation, IdentityTransfer, PairComponents, PairWorkspace, Partition, PartitionedPair,
     Substep,
@@ -79,7 +79,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut coupling = PartitionedPair::<_, f64, 2, 4>::new(model, workspace)?;
     let start = Instant::new(Time::from_base(0.0))?;
     let window = StepSize::new(Time::from_base(0.1))?;
-    let policy = ConvergencePolicy::new(1.0e-12, 1.0e-12, 32)?;
+    let policy = ConvergencePolicy::new(
+        AbsoluteTolerance::from_residual_units(1.0e-12),
+        RelativeTolerance::from_ratio(1.0e-12),
+        32,
+    )?;
     let mut first_state = [1.0];
     let mut second_state = [0.5];
     let mut first_input = [Dimensionless::from_base(0.5)];
