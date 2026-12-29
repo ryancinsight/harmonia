@@ -11,7 +11,7 @@ mod support;
 
 use std::{alloc::System, borrow::Cow};
 
-use athena_core::ConvergencePolicy;
+use athena_core::{AbsoluteTolerance, ConvergencePolicy, RelativeTolerance};
 use harmonia::{
     CouplingError, FixedRelaxation, FullRelaxation, IdentityTransfer, PairComponents,
     PairWorkspace, PartitionedPair, Relaxation, Transfer, TransferError,
@@ -122,8 +122,8 @@ where
         FullRelaxation,
     ))
     .expect("matching linear interfaces");
-    let policy = ConvergencePolicy::new(1.0e-10, 1.0e-10, 32).expect("invariant: valid policy");
-    let reject = ConvergencePolicy::new(0.0, 0.0, 1).expect("valid rejection budget");
+    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(1.0e-10), RelativeTolerance::from_ratio(1.0e-10), 32).expect("invariant: valid policy");
+    let reject = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 1).expect("valid rejection budget");
     let mut scaffold = Scaffold::new(0.0, 0.0);
     scaffold.first_input[0] = -0.0;
     let snapshot = |s: &Scaffold<f64>| {

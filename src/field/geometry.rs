@@ -2,7 +2,7 @@
 
 use aequitas::systems::si::quantities::Length;
 use eunomia::RealField;
-use gaia_cartesian::{GridFrameError, OrthonormalGridFrame};
+use gaia_cartesian::{AxisSpacing, GridFrameError, OrthonormalGridFrame, WorldPosition};
 
 use super::FieldError;
 
@@ -72,10 +72,15 @@ where
         placement: GridPlacement<T, RANK>,
         direction: [[T; RANK]; RANK],
     ) -> Result<Self, FieldError> {
-        // TODO(aequitas#212): `placement.origin` is an affine position. Gaia
-        // Cartesian 0.3 still stores it as `Length`, which is the closest
-        // typed form until that crate adopts the aequitas position.
-        OrthonormalGridFrame::try_new(shape, placement.spacing, placement.origin, direction)
+        // TODO(aequitas#212): `placement.origin` is an affine position. Wrap
+        // each role in the gaia-cartesian 0.7 newtype without altering
+        // `GridGeometry`'s public `Length`-based surface.
+        OrthonormalGridFrame::try_new(
+            shape,
+            placement.origin.map(WorldPosition::from_length),
+            placement.spacing.map(AxisSpacing::from_length),
+            direction,
+        )
             .map(|frame| Self { frame })
             .map_err(|error| match error {
                 GridFrameError::ZeroRank => FieldError::ZeroRank,

@@ -7,7 +7,7 @@
 //! `nonconvergence_is_transactional` test and `tests/metrics.rs`.
 
 use aequitas::systems::si::quantities::Time;
-use athena_core::ConvergencePolicy;
+use athena_core::{AbsoluteTolerance, ConvergencePolicy, RelativeTolerance};
 use harmonia::{
     CouplingError, FullRelaxation, IdentityTransfer, IndexTransfer, PairComponents, PairModel,
     Partition, PartitionedPair, Relaxation, RelaxationError, Substep, TransferError,
@@ -63,7 +63,7 @@ impl Caller {
                 OutputDim = aequitas::systems::si::dimensions::Dimensionless,
             >,
     {
-        let policy = ConvergencePolicy::new(0.0, 0.0, max_iterations)
+        let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), max_iterations)
             .expect("invariant: positive iteration budget");
         let before = self.bits();
         let [first_state, second_state, first_input, second_input] = &mut self.0;

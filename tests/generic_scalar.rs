@@ -2,7 +2,7 @@
 
 mod support;
 
-use athena_core::ConvergencePolicy;
+use athena_core::{AbsoluteTolerance, ConvergencePolicy, RelativeTolerance};
 use eunomia::RealField;
 
 use support::{LinearPartition, Scaffold, solve_linear_pair};
@@ -12,7 +12,7 @@ where
     T: RealField,
 {
     let mut scaffold = Scaffold::new(T::from_f64(0.25), T::from_f64(0.75));
-    let policy = ConvergencePolicy::new(T::from_f64(0.0), T::from_f64(0.0), 2)
+    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(T::from_f64(0.0)), RelativeTolerance::from_ratio(T::from_f64(0.0)), 2)
         .expect("invariant: valid policy");
 
     solve_linear_pair::<T, 2, 3>(

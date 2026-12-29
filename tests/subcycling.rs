@@ -3,7 +3,7 @@
 mod support;
 
 use aequitas::systems::si::quantities::Time;
-use athena_core::ConvergencePolicy;
+use athena_core::{AbsoluteTolerance, ConvergencePolicy, RelativeTolerance};
 use horae::time::Instant;
 
 use support::{
@@ -12,7 +12,7 @@ use support::{
 
 fn solve<const FIRST: usize, const SECOND: usize>() -> ([f64; 2], [f64; 2]) {
     let mut scaffold = Scaffold::new(0.25, 0.75);
-    let policy = ConvergencePolicy::new(0.0, 0.0, 2).expect("invariant: valid iteration policy");
+    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 2).expect("invariant: valid iteration policy");
 
     solve_linear_pair::<f64, FIRST, SECOND>(
         LinearPartition {
@@ -62,7 +62,7 @@ fn single_steps_reuse_the_rounded_duration_only_within_one_window() {
         gain: 0.0,
     };
     let mut pair = linear_pair::<f64, 1, 1>(partition, partition);
-    let policy = ConvergencePolicy::new(0.0, 0.0, 2).expect("valid policy");
+    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 2).expect("valid policy");
 
     for (start, span, expected) in [(2.0_f64.powi(52), 1.75, 2.0_f64), (0.25, 0.5, 0.5)] {
         let mut caller = Scaffold::new(0.0, 0.0);
@@ -101,7 +101,7 @@ fn solve_large_f32<const FIRST: usize>(
         gain: 0.0,
     };
     let mut pair = linear_pair::<f32, FIRST, 1>(partition, partition);
-    let policy = ConvergencePolicy::new(0.0, 0.0, 3).expect("valid policy");
+    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(0.0), 3).expect("valid policy");
     let mut first = [0.0];
     let mut second = [0.0];
     let mut first_input = [Dimensionless::from_base(0.0)];

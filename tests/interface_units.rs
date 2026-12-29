@@ -7,7 +7,7 @@ use aequitas::systems::si::{
     quantities::{Length, Pressure},
     units::{Megapascal, Pascal},
 };
-use athena_core::ConvergencePolicy;
+use athena_core::{AbsoluteTolerance, ConvergencePolicy, RelativeTolerance};
 use harmonia::{
     CouplingError, FullRelaxation, IdentityTransfer, PairComponents, Partition, PartitionedPair,
     Substep,
@@ -101,7 +101,7 @@ fn reject(pressure: f64) -> CouplingError<f64, Infallible, Infallible> {
         FullRelaxation,
     );
     let mut pair = PartitionedPair::<_, f64, 1, 1>::for_model(model).expect("compatible pair");
-    let policy = ConvergencePolicy::new(0.0, 1.0e-6, 1).expect("valid policy");
+    let policy = ConvergencePolicy::new(AbsoluteTolerance::from_residual_units(0.0), RelativeTolerance::from_ratio(1.0e-6), 1).expect("valid policy");
     let mut fluid_state = [0.0];
     let mut solid_state = [0.0];
     // The solid already holds the exported pressure. The fluid's displacement
