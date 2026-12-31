@@ -1,7 +1,7 @@
 //! Analytical and transactional coverage for provider-owned Aitken relaxation.
 
 use aequitas::systems::si::{dimensions::Dimensionless as Dimension, quantities::Dimensionless};
-use eunomia::RealField;
+use eunomia::{CloseComparable, RealField, Tol, assert_close};
 use harmonia::{AitkenRelaxation, InvalidAitkenRelaxation, Relaxation, RelaxationError};
 
 fn aitken<T: RealField>(
@@ -11,14 +11,6 @@ fn aitken<T: RealField>(
 ) -> Result<AitkenRelaxation<T, Dimension, Dimension>, InvalidAitkenRelaxation> {
     let tolerance = Dimensionless::from_base(tolerance);
     AitkenRelaxation::new(minimum, maximum, tolerance, tolerance)
-}
-
-fn assert_close<T>(actual: T, expected: f64)
-where
-    T: RealField,
-{
-    let tolerance = 16.0 * T::EPSILON.to_f64();
-    assert!((actual.to_f64() - expected).abs() <= tolerance);
 }
 
 #[test]
@@ -36,8 +28,8 @@ fn aitken_matches_the_componentwise_secant_oracle_across_the_pair() {
     policy
         .update_pair(&mut first_current, &[0.5], &mut second_current, &[1.0])
         .expect("second Aitken update is finite");
-    assert_close(first_current[0], 2.0 / 3.0);
-    assert_close(second_current[0], 4.0 / 3.0);
+    assert_close!(first_current[0], 2.0 / 3.0, Tol::op_count(16));
+    assert_close!(second_current[0], 4.0 / 3.0, Tol::op_count(16));
 }
 
 #[test]
@@ -61,7 +53,7 @@ fn aitken_clamps_secant_factors_to_both_configured_bounds() {
     policy
         .update_pair(&mut current, &[1.9], &mut other, &[1.1])
         .expect("upper-clamped Aitken update is finite");
-    assert_close(current[0], 1.0 + 1.5 * 0.9);
+    assert_close!(current[0], 1.0 + 1.5 * 0.9, Tol::op_count(16));
 
     let mut lower_policy =
         aitken(0.05_f64, 1.5, 1.0e-12).expect("invariant: valid lower-bound configuration");
@@ -73,7 +65,7 @@ fn aitken_clamps_secant_factors_to_both_configured_bounds() {
     lower_policy
         .update_pair(&mut current, &[2.1], &mut other, &[1.1])
         .expect("lower-clamped Aitken update is finite");
-    assert_close(current[0], 1.0 + 0.05 * 1.1);
+    assert_close!(current[0], 1.0 + 0.05 * 1.1, Tol::op_count(16));
 }
 
 #[test]
@@ -156,8 +148,8 @@ fn aitken_failures_are_transactional_for_interfaces_and_history() {
     policy
         .update_pair(&mut first, &[0.5], &mut second, &[1.0])
         .expect("history remains usable after rejected update");
-    assert_close(first[0], 2.0 / 3.0);
-    assert_close(second[0], 4.0 / 3.0);
+    assert_close!(first[0], 2.0 / 3.0, Tol::op_count(16));
+    assert_close!(second[0], 4.0 / 3.0, Tol::op_count(16));
 }
 
 #[test]
@@ -181,8 +173,8 @@ fn rejected_growth_preserves_accepted_history_for_the_original_shape() {
     policy
         .update_pair(&mut first, &[0.5], &mut second, &[1.0])
         .expect("the retry uses the original shape's factors");
-    assert_close(first[0], 2.0 / 3.0);
-    assert_close(second[0], 4.0 / 3.0);
+    assert_close!(first[0], 2.0 / 3.0, Tol::op_count(16));
+    assert_close!(second[0], 4.0 / 3.0, Tol::op_count(16));
 }
 
 #[test]
@@ -213,9 +205,9 @@ fn repartitioning_equal_length_history_restarts_only_after_acceptance() {
     policy
         .update_pair(&mut first, &[0.5], &mut second, &[1.0, 2.0])
         .expect("rejection preserves the accepted shape and history");
-    assert_close(first[0], 2.0 / 3.0);
-    assert_close(second[0], 4.0 / 3.0);
-    assert_close(second[1], 8.0 / 3.0);
+    assert_close!(first[0], 2.0 / 3.0, Tol::op_count(16));
+    assert_close!(second[0], 4.0 / 3.0, Tol::op_count(16));
+    assert_close!(second[1], 8.0 / 3.0, Tol::op_count(16));
 
     policy
         .update_pair(&mut moved_first, &[0.5, 1.0], &mut moved_second, &[2.0])
@@ -245,7 +237,7 @@ fn aitken_reports_pair_dimensions_without_mutating_state() {
 
 fn generic_pair_update<T>()
 where
-    T: RealField,
+    T: RealField + CloseComparable,
 {
     let mut policy = aitken(T::from_f64(0.05), T::from_f64(1.5), T::from_f64(1.0e-12))
         .expect("invariant: valid native-precision configuration");
@@ -267,8 +259,8 @@ where
             &[T::from_f64(1.0)],
         )
         .expect("second native-precision update is finite");
-    assert_close(first[0], 2.0 / 3.0);
-    assert_close(second[0], 4.0 / 3.0);
+    assert_close!(first[0], T::from_f64(2.0 / 3.0), Tol::op_count(16));
+    assert_close!(second[0], T::from_f64(4.0 / 3.0), Tol::op_count(16));
 }
 
 #[test]

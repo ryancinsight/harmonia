@@ -1,6 +1,6 @@
 [package]
 name = "harmonia-coupling"
-version = "0.4.0"
+version = "0.4.1"
 edition = "2024"
 rust-version = "1.95"
 authors = ["Ryan Clanton <ryanclanton@outlook.com>"]
@@ -19,7 +19,7 @@ name = "harmonia"
 gaia-cartesian = "0.7.0"
 aequitas = { version = "0.14.4", default-features = false }
 athena-core = { version = "0.9.0", default-features = false }
-eunomia = { version = "0.14.1", default-features = false }
+eunomia = { version = "0.14.3", default-features = false }
 horae = { version = "0.10.2", package = "horae-time", default-features = false }
 
 [dev-dependencies]
