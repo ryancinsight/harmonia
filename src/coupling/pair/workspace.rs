@@ -1,7 +1,7 @@
+use crate::RegionSlice;
 use aequitas::Quantity;
 use core::alloc::Layout;
 use eunomia::NumericElement;
-use mnemosyne::RegionSlice;
 
 use crate::{PairModel, Partition, Transfer};
 

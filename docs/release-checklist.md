@@ -2,11 +2,10 @@
 
 ## Target 0.4.2 [patch]
 
-- [x] Compare provider acquisition and release addresses under System.
-- [x] [patch] Verify host allocation and release with staged Memory 0.18.0-alpha.5.
+- [x] [patch] Check hosted allocation and release with Memory 0.18.0-alpha.6 under System, including minimal features.
 - [x] [patch] Match all thirteen allocations and releases across the coupling and time workspaces with staged Horae 0.10.4.
-- [ ] [patch] Restore the no-default aarch64-unknown-none library build via Mnemosyne #474.
-- [ ] Verify the unpatched crates.io graph before publishing.
+- [x] [patch] Build the no-default library for `aarch64-unknown-none` with Core 0.10.0-alpha.1 and link a staged consumer with an application heap.
+- [ ] [patch] Repeat with the published crates.io graph before publishing.
 
 The release unit is the Cargo package `harmonia-coupling`. Its Rust library
 is `harmonia`. The [active backlog](../backlog.md) tracks ownership and

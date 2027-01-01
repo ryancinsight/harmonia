@@ -1,4 +1,4 @@
-use mnemosyne::RegionSlice;
+use crate::RegionSlice;
 
 use aequitas::Quantity;
 use eunomia::{NumericElement, RealField};
@@ -399,7 +399,7 @@ mod tests {
             residual: one,
             factor: maximum,
         };
-        policy.components = mnemosyne::RegionSlice::from_fn(1, |_| Slot {
+        policy.components = crate::RegionSlice::from_fn(1, |_| Slot {
             accepted: previous,
             next_factor: zero,
         });

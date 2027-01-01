@@ -43,6 +43,11 @@ The crate is `no_std` with `alloc`, forbids `unsafe_code`, and denies missing
 documentation. A partition's state and interface arrive as `&mut [T]` and
 `&[T]`; storage, layout, and residency belong to whoever owns the fields.
 
+For bare-metal targets (`target_os = "none"`), disable default features.
+Mnemosyne Core uses the global allocator supplied by the application.
+Hosted targets use Mnemosyne Memory even with default features disabled.
+The library never installs a global allocator.
+
 ## What Harmonia owns
 
 - the `Partition<T>` contract and the typed `Substep<T>` handed to each advance;

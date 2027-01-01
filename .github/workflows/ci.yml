@@ -24,6 +24,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@a5f673d0ba8626c3977bb416a1612774bc82181b
         with:
           components: clippy, rustfmt
+          targets: aarch64-unknown-none
       - uses: taiki-e/install-action@cbc0d781df01b1867f3d6401299786f6193ad0b1
       # Restores on every branch, saves only from the default branch: a PR
       # cannot poison the shared entry, and the cold build is what pushes this
@@ -42,6 +43,8 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Feature check
         run: cargo check --locked --no-default-features
+      - name: Build the freestanding library
+        run: cargo build --locked --lib --no-default-features --target aarch64-unknown-none
       - name: Clippy
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - name: Native tests
