@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2 — Unreleased
+
+### Fixed
+
+- [patch] #159 PairWorkspace owns nine fixed Mnemosyne regions. Aitken retains a single region for unchanged dimensions and validates inputs before replacing history.
+
 All notable changes to Harmonia are documented in this file.
 
 ## 0.4.0

@@ -1,5 +1,10 @@
 # Harmonia release checklist
 
+## Target 0.4.2 [patch]
+
+- [x] Compare provider acquisition and release addresses under System.
+- [ ] Verify the unpatched crates.io graph before publishing.
+
 The release unit is the Cargo package `harmonia-coupling`. Its Rust library
 is `harmonia`. The [active backlog](../backlog.md) tracks ownership and
 blockers. The [milestone ladder](../backlog/milestones.md) defines promotion gates.

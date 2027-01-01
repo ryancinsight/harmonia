@@ -1,5 +1,7 @@
 # Backlog - harmonia
 
+- [patch] #159 Validate 0.4.2 with the published Mnemosyne provider and downstream consumers.
+
 [Version-by-version checklist](docs/release-checklist.md) ·
 [Milestone exits](backlog/milestones.md) ·
 [Atlas provider and consumer handoffs](docs/atlas-v1-handoffs.md)

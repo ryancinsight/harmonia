@@ -1,5 +1,9 @@
 # Harmonia correctness audits
 
+## #159 [patch] Workspace ownership
+
+The System counting tests did not distinguish provider allocation from host allocation. Provider hooks recorded no allocations at baseline. PairWorkspace owns nine fixed Mnemosyne regions. Aitken retains a single region for unchanged dimensions and validates inputs before replacing history. Verify registry-only resolution after Mnemosyne #491 lands.
+
 <a id="atlas-harmonia-allowattr-008"></a>
 ## Test fixture lint handling
 

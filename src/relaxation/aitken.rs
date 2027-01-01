@@ -1,4 +1,4 @@
-use alloc::vec::Vec;
+use mnemosyne::RegionSlice;
 
 use aequitas::Quantity;
 use eunomia::{NumericElement, RealField};
@@ -22,7 +22,7 @@ use super::{InvalidAitkenRelaxation, Relaxation, RelaxationError, slice::validat
 #[derive(Clone, Debug)]
 pub struct AitkenRelaxation<T, DFirst, DSecond> {
     parameters: Parameters<T, DFirst, DSecond>,
-    components: Vec<Slot<T>>,
+    components: RegionSlice<Slot<T>>,
     history_first_len: Option<usize>,
 }
 
@@ -44,6 +44,19 @@ struct Component<T> {
 struct Slot<T> {
     accepted: Component<T>,
     next_factor: T,
+}
+
+impl<T: NumericElement> Slot<T> {
+    fn initial() -> Self {
+        let zero = <T as NumericElement>::ZERO;
+        Self {
+            accepted: Component {
+                residual: zero,
+                factor: zero,
+            },
+            next_factor: zero,
+        }
+    }
 }
 
 impl<T, DFirst, DSecond> AitkenRelaxation<T, DFirst, DSecond>
@@ -86,7 +99,7 @@ where
                 first_tolerance: first_residual_tolerance,
                 second_tolerance: second_residual_tolerance,
             },
-            components: Vec::new(),
+            components: RegionSlice::from_fn(0, |_| Slot::initial()),
             history_first_len: None,
         })
     }
@@ -321,17 +334,9 @@ where
                 first_len,
                 &|(), _| Some(initial_factor),
             )?;
-            let zero = <T as NumericElement>::ZERO;
-            self.components.resize(
-                total_len,
-                Slot {
-                    accepted: Component {
-                        residual: zero,
-                        factor: zero,
-                    },
-                    next_factor: zero,
-                },
-            );
+            if self.components.len() != total_len {
+                self.components = RegionSlice::from_fn(total_len, |_| Slot::initial());
+            }
             let (first_slots, second_slots) = self.components.split_at_mut(first_len);
             apply_slice(first_current, first_candidate, first_slots, &|_| {
                 initial_factor
@@ -394,7 +399,7 @@ mod tests {
             residual: one,
             factor: maximum,
         };
-        policy.components.push(Slot {
+        policy.components = mnemosyne::RegionSlice::from_fn(1, |_| Slot {
             accepted: previous,
             next_factor: zero,
         });

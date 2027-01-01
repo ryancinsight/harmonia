@@ -1,5 +1,7 @@
 # Harmonia
 
+`PairWorkspace` owns nine fixed Mnemosyne regions. Aitken retains a single region for unchanged dimensions and validates inputs before replacing history.
+
 Harmonia is the Atlas owner for multiphysics coupling mechanics. Phase 0
 provides transactional, synchronous Jacobi partitioned iteration across one
 time window. It composes:
