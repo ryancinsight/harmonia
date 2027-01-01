@@ -3,8 +3,8 @@ use mnemosyne::counting::{AllocationDelta, measure};
 use std::{cell::Cell, ffi::c_void, sync::Once};
 #[derive(Clone, Copy, Default)]
 struct Events {
-    requests: [(usize, usize); 9],
-    releases: [usize; 9],
+    requests: [(usize, usize); 13],
+    releases: [usize; 13],
     acquired: usize,
     freed: usize,
 }

@@ -239,12 +239,13 @@ checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
 name = "horae-time"
-version = "0.10.2"
+version = "0.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1006da67dd71f4cd618de0644b35eff7bd2d373f0ac28053d5b52a50d9383b65"
+checksum = "312d3f8ef2683942bcd87428b13d08f4eb71617c1dee8f65f78a8ed57792da90"
 dependencies = [
  "aequitas",
  "eunomia",
+ "mnemosyne-memory",
 ]
 
 [[package]]

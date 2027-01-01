@@ -2,7 +2,7 @@
 
 ## #159 [patch] Workspace ownership
 
-The System counting tests did not distinguish provider allocation from host allocation. Provider hooks recorded no allocations at baseline. PairWorkspace owns nine fixed Mnemosyne regions. Aitken retains a single region for unchanged dimensions and validates inputs before replacing history. Staged Memory 0.18.0-alpha.5 from Mnemosyne #478 passes default and minimal host suites. The no-default library build for aarch64-unknown-none fails with E0463 in Melinoe. Resolve Mnemosyne #474 before qualifying the public registry graph.
+The System counting tests did not distinguish provider allocation from host allocation. Provider hooks recorded no allocations at baseline. PairWorkspace owns nine fixed Mnemosyne regions. Aitken retains a single region for unchanged dimensions and validates inputs before replacing history. Staged Memory 0.18.0-alpha.5 from Mnemosyne #478 passes default and minimal host suites. The no-default library build for aarch64-unknown-none fails with E0463 in Melinoe. With Horae 0.10.2 the joint test observes only the nine coupling buffers. The staged Horae 0.10.4 archive adds the four stage, state, residual and Jacobian buffers. All thirteen live allocations report distinct addresses, match the expected byte extents and release through the same provider with zero host traffic. Resolve Mnemosyne #474 before qualifying the public registry graph.
 
 <a id="atlas-harmonia-allowattr-008"></a>
 ## Test fixture lint handling

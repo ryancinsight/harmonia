@@ -4,6 +4,7 @@
 
 - [x] Compare provider acquisition and release addresses under System.
 - [x] [patch] Verify host allocation and release with staged Memory 0.18.0-alpha.5.
+- [x] [patch] Match all thirteen allocations and releases across the coupling and time workspaces with staged Horae 0.10.4.
 - [ ] [patch] Restore the no-default aarch64-unknown-none library build via Mnemosyne #474.
 - [ ] Verify the unpatched crates.io graph before publishing.
 

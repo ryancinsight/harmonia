@@ -1,6 +1,6 @@
 # Backlog - harmonia
 
-- [patch] #159 Validate 0.4.2 on bare-metal ARM after Mnemosyne #474, then with the published Mnemosyne provider and downstream consumers.
+- [patch] #159 Validate 0.4.2 on bare-metal ARM after Mnemosyne #474, then with published Horae 0.10.4, the published Mnemosyne provider and downstream consumers.
 
 [Version-by-version checklist](docs/release-checklist.md) ·
 [Milestone exits](backlog/milestones.md) ·

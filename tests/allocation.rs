@@ -76,6 +76,25 @@ fn workspace_allocates_only_working_states_and_interfaces() {
     observe::verify(lengths.map(|n| n * size_of::<f64>()), || {
         PairWorkspace::for_model(&model).expect("asymmetric interfaces match")
     });
+
+    // Both time integrators and the coupling workspace must report to
+    // the same hooks while all thirteen allocations are live.
+    let mut combined = [0; 13];
+    combined[..9].copy_from_slice(&lengths);
+    combined[9..].copy_from_slice(&[
+        4 * first.state,
+        first.state,
+        second.state,
+        second.state * second.state,
+    ]);
+    observe::verify(combined.map(|n| n * size_of::<f64>()), || {
+        use horae::integration::{ImplicitWorkspace, StepWorkspace};
+        (
+            PairWorkspace::for_model(&model).expect("coupled states"),
+            StepWorkspace::<f64, 4>::new(first.state).expect("explicit stages"),
+            ImplicitWorkspace::<f64>::new(second.state).expect("implicit system"),
+        )
+    });
 }
 
 #[derive(Clone, Copy)]

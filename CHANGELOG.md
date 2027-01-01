@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- [patch] Require Horae 0.10.4 so time and coupling workspaces use one Mnemosyne provider.
 - [patch] #159 PairWorkspace owns nine fixed Mnemosyne regions. Aitken retains a single region for unchanged dimensions and validates inputs before replacing history.
 
 All notable changes to Harmonia are documented in this file.
