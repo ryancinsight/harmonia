@@ -119,12 +119,12 @@ configuration, fixed for the duration of a run.
 `PairWorkspace::for_model` performs every allocation required by the coupling
 workspace. It reads the six dimensions from the two partitions, rejects any
 that is zero, checks each directed transfer's destination dimension against the
-receiving partition's input, and checks that all eight buffers fit in one
-backing slice. The solver borrows disjoint views into that allocation. Each
+receiving partition's input, and checks the total storage extent. Nine Mnemosyne regions hold
+two states, six interface buffers and relaxation scratch. Each
 iteration starts from the caller's original state slices and uses transfer
 results directly from their returned storage. The caller's four slices are
 written together after convergence. `AitkenRelaxation<T>` separately allocates
-its retained history and scratch vectors on first use, then reuses their capacity.
+one history region and reuses its prefix until capacity must grow.
 
 Repeated solves with static policies therefore allocate nothing, which matters
 because a simulation calls `solve_window` once per coupling window for the

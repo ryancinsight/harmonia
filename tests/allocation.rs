@@ -281,3 +281,28 @@ fn rejected_aitken_growth_does_not_allocate_history() {
     assert_eq!(first.map(f64::to_bits), [1.0_f64.to_bits(); 16]);
     assert!(expanded.iter().all(|value| value.to_bits() == 0));
 }
+
+#[test]
+fn accepted_shrink_and_regrowth_reuse_the_high_water_mark() {
+    use harmonia::AitkenRelaxation;
+    let tolerance = aequitas::systems::si::quantities::Dimensionless::from_base(1e-12);
+    let mut policy =
+        AitkenRelaxation::new(0.05_f64, 1.5, tolerance, tolerance).expect("valid bounds");
+    let mut a = [0.0; 7];
+    let mut b = [0.0; 5];
+    policy
+        .update_pair(&mut a, &[1.0; 7], &mut b, &[2.0; 5])
+        .expect("initial dimensions");
+    let ((), host) = observe::quiet(|| {
+        for n in [2, 5, 1, 5] {
+            policy
+                .update_pair(&mut a, &[3.0; 7], &mut b[..n], &[4.0; 5][..n])
+                .expect("fits retained capacity");
+            assert_eq!(a.map(f64::to_bits), [3.0_f64.to_bits(); 7]);
+            assert!(b[..n].iter().all(|x| x.to_bits() == 4.0_f64.to_bits()));
+            a.fill(0.0);
+            b.fill(0.0);
+        }
+    });
+    assert_eq!(host, AllocationDelta::default());
+}
