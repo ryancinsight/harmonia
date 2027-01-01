@@ -3,6 +3,8 @@
 ## Target 0.4.2 [patch]
 
 - [x] Compare provider acquisition and release addresses under System.
+- [x] [patch] Verify host allocation and release with staged Memory 0.18.0-alpha.5.
+- [ ] [patch] Restore the no-default aarch64-unknown-none library build via Mnemosyne #474.
 - [ ] Verify the unpatched crates.io graph before publishing.
 
 The release unit is the Cargo package `harmonia-coupling`. Its Rust library
