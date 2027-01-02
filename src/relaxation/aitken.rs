@@ -1,4 +1,4 @@
-use alloc::vec::Vec;
+use crate::RegionSlice;
 
 use aequitas::Quantity;
 use eunomia::{NumericElement, RealField};
@@ -22,8 +22,8 @@ use super::{InvalidAitkenRelaxation, Relaxation, RelaxationError, slice::validat
 #[derive(Clone, Debug)]
 pub struct AitkenRelaxation<T, DFirst, DSecond> {
     parameters: Parameters<T, DFirst, DSecond>,
-    components: Vec<Slot<T>>,
-    history_first_len: Option<usize>,
+    components: RegionSlice<Slot<T>>,
+    history_lengths: Option<(usize, usize)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -44,6 +44,19 @@ struct Component<T> {
 struct Slot<T> {
     accepted: Component<T>,
     next_factor: T,
+}
+
+impl<T: NumericElement> Slot<T> {
+    fn initial() -> Self {
+        let zero = <T as NumericElement>::ZERO;
+        Self {
+            accepted: Component {
+                residual: zero,
+                factor: zero,
+            },
+            next_factor: zero,
+        }
+    }
 }
 
 impl<T, DFirst, DSecond> AitkenRelaxation<T, DFirst, DSecond>
@@ -86,8 +99,8 @@ where
                 first_tolerance: first_residual_tolerance,
                 second_tolerance: second_residual_tolerance,
             },
-            components: Vec::new(),
-            history_first_len: None,
+            components: RegionSlice::from_fn(0, |_| Slot::initial()),
+            history_lengths: None,
         })
     }
 
@@ -253,7 +266,7 @@ where
     T: RealField,
 {
     fn begin_window(&mut self) {
-        self.history_first_len = None;
+        self.history_lengths = None;
     }
 
     fn update_pair(
@@ -271,8 +284,8 @@ where
         let parameters = &self.parameters;
         let first_tolerance = parameters.first_tolerance.load_base();
         let second_tolerance = parameters.second_tolerance.load_base();
-        if self.history_first_len == Some(first_len) && self.components.len() == total_len {
-            let (first_slots, second_slots) = self.components.split_at_mut(first_len);
+        if self.history_lengths == Some((first_len, total_len)) {
+            let (first_slots, second_slots) = self.components[..total_len].split_at_mut(first_len);
             prepare_slice(
                 first_current,
                 first_candidate,
@@ -296,7 +309,7 @@ where
                     Some(factor)
                 },
             )?;
-            let (first_slots, second_slots) = self.components.split_at_mut(first_len);
+            let (first_slots, second_slots) = self.components[..total_len].split_at_mut(first_len);
             apply_slice(first_current, first_candidate, first_slots, &|slot| {
                 slot.next_factor
             });
@@ -321,18 +334,10 @@ where
                 first_len,
                 &|(), _| Some(initial_factor),
             )?;
-            let zero = <T as NumericElement>::ZERO;
-            self.components.resize(
-                total_len,
-                Slot {
-                    accepted: Component {
-                        residual: zero,
-                        factor: zero,
-                    },
-                    next_factor: zero,
-                },
-            );
-            let (first_slots, second_slots) = self.components.split_at_mut(first_len);
+            if self.components.len() < total_len {
+                self.components = RegionSlice::from_fn(total_len, |_| Slot::initial());
+            }
+            let (first_slots, second_slots) = self.components[..total_len].split_at_mut(first_len);
             apply_slice(first_current, first_candidate, first_slots, &|_| {
                 initial_factor
             });
@@ -340,7 +345,7 @@ where
                 initial_factor
             });
         }
-        self.history_first_len = Some(first_len);
+        self.history_lengths = Some((first_len, total_len));
         Ok(())
     }
 }
@@ -394,11 +399,11 @@ mod tests {
             residual: one,
             factor: maximum,
         };
-        policy.components.push(Slot {
+        policy.components = crate::RegionSlice::from_fn(1, |_| Slot {
             accepted: previous,
             next_factor: zero,
         });
-        policy.history_first_len = Some(1);
+        policy.history_lengths = Some((1, 1));
         let mut current = [zero];
         let mut other: [T; 0] = [];
         // -MAX * 1 / (1/2 - 1) is genuinely out of range. Failure must

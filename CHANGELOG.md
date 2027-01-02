@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.3 — Unreleased
+
+### Fixed
+
+- [patch] Use Mnemosyne Core with the application allocator on bare metal
+  and Mnemosyne Memory on hosted targets, including minimal feature builds.
+- [patch] Require Horae 0.10.5 so time and coupling workspaces use one Mnemosyne provider.
+- [patch] #159 PairWorkspace owns nine fixed Mnemosyne regions. Aitken retains a single region for unchanged dimensions and validates inputs before replacing history.
+
 All notable changes to Harmonia are documented in this file.
 
 ## 0.4.0

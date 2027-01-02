@@ -1,5 +1,12 @@
 # Harmonia
 
+`PairWorkspace` owns nine fixed Mnemosyne regions. Aitken retains a single region for unchanged dimensions and validates inputs before replacing history.
+
+For bare-metal targets (`target_os = "none"`), disable default features.
+Mnemosyne Core uses the global allocator supplied by the application.
+Hosted targets use Mnemosyne Memory even with default features disabled.
+The library never installs a global allocator.
+
 Harmonia is the Atlas owner for multiphysics coupling mechanics. Phase 0
 provides transactional, synchronous Jacobi partitioned iteration across one
 time window. It composes:
@@ -67,8 +74,8 @@ slices unchanged. The model is outside that transaction: partitions may retain
 the state of the last attempted evaluation. Stateful relaxation history is
 scoped to one window, so a new solve starts Aitken from its clamped unit factor
 while reusing previously allocated capacity. Workspace allocation occurs during
-construction. One backing allocation holds all eight state and interface
-buffers, and repeated solves with Harmonia's borrowed transfer policies
+construction. Nine Mnemosyne regions hold two states, six interface buffers
+and relaxation scratch. Repeated solves with borrowed transfer policies
 reuse disjoint slices without allocation.
 
 A solve reads the model's declared dimensions and validates its workspace

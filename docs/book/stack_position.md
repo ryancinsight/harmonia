@@ -43,6 +43,11 @@ The crate is `no_std` with `alloc`, forbids `unsafe_code`, and denies missing
 documentation. A partition's state and interface arrive as `&mut [T]` and
 `&[T]`; storage, layout, and residency belong to whoever owns the fields.
 
+For bare-metal targets (`target_os = "none"`), disable default features.
+Mnemosyne Core uses the global allocator supplied by the application.
+Hosted targets use Mnemosyne Memory even with default features disabled.
+The library never installs a global allocator.
+
 ## What Harmonia owns
 
 - the `Partition<T>` contract and the typed `Substep<T>` handed to each advance;
@@ -119,12 +124,12 @@ configuration, fixed for the duration of a run.
 `PairWorkspace::for_model` performs every allocation required by the coupling
 workspace. It reads the six dimensions from the two partitions, rejects any
 that is zero, checks each directed transfer's destination dimension against the
-receiving partition's input, and checks that all eight buffers fit in one
-backing slice. The solver borrows disjoint views into that allocation. Each
+receiving partition's input, and checks the total storage extent. Nine Mnemosyne regions hold
+two states, six interface buffers and relaxation scratch. Each
 iteration starts from the caller's original state slices and uses transfer
 results directly from their returned storage. The caller's four slices are
 written together after convergence. `AitkenRelaxation<T>` separately allocates
-its retained history and scratch vectors on first use, then reuses their capacity.
+one history region and reuses its prefix until capacity must grow.
 
 Repeated solves with static policies therefore allocate nothing, which matters
 because a simulation calls `solve_window` once per coupling window for the

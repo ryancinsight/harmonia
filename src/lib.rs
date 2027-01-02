@@ -10,6 +10,14 @@
 #![deny(missing_docs)]
 
 extern crate alloc;
+
+// Mnemosyne ADR 0016 selects the owner by target, independently of crate features.
+// Bare-metal applications supply the allocator used by Core's process policy.
+#[cfg(not(target_os = "none"))]
+use mnemosyne::RegionSlice;
+#[cfg(target_os = "none")]
+use mnemosyne_core::region::RegionSlice;
+
 mod base;
 mod rounding;
 

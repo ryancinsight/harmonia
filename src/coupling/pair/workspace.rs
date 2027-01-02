@@ -1,5 +1,5 @@
+use crate::RegionSlice;
 use aequitas::Quantity;
-use alloc::{boxed::Box, vec};
 use core::alloc::Layout;
 use eunomia::NumericElement;
 
@@ -17,20 +17,20 @@ use super::{CouplingError, WorkspaceError};
 /// quantity is the same size as its scalar, and a solve borrows them without
 /// allocating again.
 pub struct PairWorkspace<T, FirstIn, FirstOut, SecondIn, SecondOut> {
-    first_state: Box<[T]>,
-    second_state: Box<[T]>,
-    first_output: Box<[Quantity<T, FirstOut>]>,
-    first_guess: Box<[Quantity<T, FirstIn>]>,
-    first_transfer: Box<[Quantity<T, FirstIn>]>,
-    second_output: Box<[Quantity<T, SecondOut>]>,
-    second_guess: Box<[Quantity<T, SecondIn>]>,
-    second_transfer: Box<[Quantity<T, SecondIn>]>,
+    first_state: RegionSlice<T>,
+    second_state: RegionSlice<T>,
+    first_output: RegionSlice<Quantity<T, FirstOut>>,
+    first_guess: RegionSlice<Quantity<T, FirstIn>>,
+    first_transfer: RegionSlice<Quantity<T, FirstIn>>,
+    second_output: RegionSlice<Quantity<T, SecondOut>>,
+    second_guess: RegionSlice<Quantity<T, SecondIn>>,
+    second_transfer: RegionSlice<Quantity<T, SecondIn>>,
     /// Base-scalar copies of the two current interfaces and their candidates.
     ///
     /// Relaxation kernels run on these scalars. The quantity buffers above
     /// remain the stored interface, and each update projects into this scratch
     /// once.
-    relax_scratch: Box<[T]>,
+    relax_scratch: RegionSlice<T>,
 }
 
 pub(super) struct PairBuffers<'a, T, FirstIn, FirstOut, SecondIn, SecondOut> {
@@ -196,24 +196,24 @@ where
         Layout::array::<T>(entries).map_err(|_| WorkspaceError::CapacityOverflow)?;
         let zero = <T as NumericElement>::ZERO;
         Ok(Self {
-            first_state: vec![zero; first_state].into_boxed_slice(),
-            second_state: vec![zero; second_state].into_boxed_slice(),
+            first_state: RegionSlice::from_fn(first_state, |_| zero),
+            second_state: RegionSlice::from_fn(second_state, |_| zero),
             first_output: quantity_buffer(first_output),
             first_guess: quantity_buffer(first_input),
             first_transfer: quantity_buffer(first_input),
             second_output: quantity_buffer(second_output),
             second_guess: quantity_buffer(second_input),
             second_transfer: quantity_buffer(second_input),
-            relax_scratch: vec![zero; relax_entries].into_boxed_slice(),
+            relax_scratch: RegionSlice::from_fn(relax_entries, |_| zero),
         })
     }
 }
 
-fn quantity_buffer<T, D>(len: usize) -> Box<[Quantity<T, D>]>
+fn quantity_buffer<T, D>(len: usize) -> RegionSlice<Quantity<T, D>>
 where
     T: NumericElement,
 {
-    vec![Quantity::from_base(<T as NumericElement>::ZERO); len].into_boxed_slice()
+    RegionSlice::from_fn(len, |_| Quantity::from_base(<T as NumericElement>::ZERO))
 }
 
 pub(super) fn validate_dimension<T, FirstError, SecondError>(

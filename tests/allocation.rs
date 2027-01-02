@@ -7,6 +7,8 @@
 //! process-wide window occasionally absorbs allocations unrelated to
 //! the coupling path.
 
+#[path = "allocation/observe.rs"]
+mod observe;
 mod support;
 
 use std::{alloc::System, borrow::Cow};
@@ -16,7 +18,7 @@ use harmonia::{
     CouplingError, FixedRelaxation, FullRelaxation, IdentityTransfer, PairComponents,
     PairWorkspace, PartitionedPair, Relaxation, Transfer, TransferError,
 };
-use mnemosyne::counting::{AllocationDelta, CountingAllocator, measure};
+use mnemosyne::counting::{AllocationDelta, CountingAllocator};
 
 use support::{Dimensions, LastObserver, LinearPartition, Scaffold, solve};
 
@@ -24,9 +26,9 @@ use support::{Dimensions, LastObserver, LinearPartition, Scaffold, solve};
 static ALLOCATOR: CountingAllocator<System> = CountingAllocator::new(System);
 
 #[test]
-fn workspace_metadata_fits_in_seven_machine_words() {
+fn workspace_metadata_uses_two_words_per_region() {
     // Nine buffers: two states, six quantity interface roles, and one
-    // base-scalar relaxation scratch. Each buffer is a boxed slice.
+    // base-scalar relaxation scratch. Each buffer owns one fixed region.
     assert_eq!(
         size_of::<
             PairWorkspace<
@@ -60,14 +62,39 @@ fn workspace_allocates_only_working_states_and_interfaces() {
         IdentityTransfer,
         FullRelaxation,
     );
-    let (workspace, delta) = measure(|| PairWorkspace::for_model(&model));
-    let _workspace = workspace.expect("asymmetric interfaces match");
+    let lengths = [
+        first.state,
+        second.state,
+        first.output,
+        first.input,
+        first.input,
+        second.output,
+        second.input,
+        second.input,
+        2 * (first.input + second.input),
+    ];
+    observe::verify(lengths.map(|n| n * size_of::<f64>()), || {
+        PairWorkspace::for_model(&model).expect("asymmetric interfaces match")
+    });
 
-    assert_eq!(delta.allocations, 9);
-    assert_eq!(delta.reallocations, 0);
-    let interfaces = first.input + second.input;
-    let entries = first.state + second.state + 3 * interfaces + 2 * interfaces;
-    assert_eq!(delta.bytes_allocated, entries * size_of::<f64>());
+    // Both time integrators and the coupling workspace must report to
+    // the same hooks while all thirteen allocations are live.
+    let mut combined = [0; 13];
+    combined[..9].copy_from_slice(&lengths);
+    combined[9..].copy_from_slice(&[
+        4 * first.state,
+        first.state,
+        second.state,
+        second.state * second.state,
+    ]);
+    observe::verify(combined.map(|n| n * size_of::<f64>()), || {
+        use horae::integration::{ImplicitWorkspace, StepWorkspace};
+        (
+            PairWorkspace::for_model(&model).expect("coupled states"),
+            StepWorkspace::<f64, 4>::new(first.state).expect("explicit stages"),
+            ImplicitWorkspace::<f64>::new(second.state).expect("implicit system"),
+        )
+    });
 }
 
 #[derive(Clone, Copy)]
@@ -146,7 +173,7 @@ where
         .map(f64::to_bits)
     };
 
-    let ((), delta) = measure(|| {
+    let ((), delta) = observe::quiet(|| {
         let before = snapshot(&scaffold);
         let outcome = solve(
             &mut pair,
@@ -183,7 +210,7 @@ fn extreme_fixed_relaxation_allocates_nothing() {
     let mut first = [f64::MAX; 8];
     let mut second = [-f64::MAX; 8];
     let mut tiny = [-f64::from_bits(1)];
-    let (result, delta) = measure(|| {
+    let (result, delta) = observe::quiet(|| {
         (
             policy.update_pair(&mut first, &[-f64::MAX; 8], &mut second, &[f64::MAX; 8]),
             tiny_policy.update_pair(&mut tiny, &[1.5], &mut [], &[]),
@@ -207,22 +234,28 @@ fn aitken_uses_one_compact_allocation_and_reuses_it_after_rejection() {
     };
     let mut first = [0.0; 8];
     let mut second = [0.0; 5];
-    let ((), setup) = measure(|| {
-        policy
-            .update_pair(&mut first, &[1.0; 8], &mut second, &[2.0; 5])
-            .expect("first update");
-        policy
-            .update_pair(&mut first, &[0.5; 8], &mut second, &[1.0; 5])
-            .expect("history update");
-    });
-    assert_eq!(setup.allocations, 1);
-    assert_eq!(setup.reallocations, 0);
-    assert_eq!(
-        setup.bytes_allocated,
-        3 * (first.len() + second.len()) * size_of::<f64>()
+    observe::verify(
+        [3 * (first.len() + second.len()) * size_of::<f64>()],
+        || {
+            let mut measured = policy.clone();
+            measured
+                .update_pair(&mut first, &[1.0; 8], &mut second, &[2.0; 5])
+                .expect("first update");
+            measured
+                .update_pair(&mut first, &[0.5; 8], &mut second, &[1.0; 5])
+                .expect("history update");
+            measured
+        },
     );
-
-    let (rejected, reuse) = measure(|| {
+    first.fill(0.0);
+    second.fill(0.0);
+    policy
+        .update_pair(&mut first, &[1.0; 8], &mut second, &[2.0; 5])
+        .expect("first update");
+    policy
+        .update_pair(&mut first, &[0.5; 8], &mut second, &[1.0; 5])
+        .expect("history update");
+    let (rejected, reuse) = observe::quiet(|| {
         let mut invalid_second = [1.0; 5];
         invalid_second[4] = f64::NAN;
         let before = (first.map(f64::to_bits), second.map(f64::to_bits));
@@ -259,10 +292,36 @@ fn rejected_aitken_growth_does_not_allocate_history() {
         .update_pair(&mut first, &[1.0; 16], &mut second, &[2.0])
         .expect("establish accepted history");
 
-    let (rejected, delta) =
-        measure(|| policy.update_pair(&mut first, &[0.5; 16], &mut expanded, &invalid_candidate));
+    let (rejected, delta) = observe::quiet(|| {
+        policy.update_pair(&mut first, &[0.5; 16], &mut expanded, &invalid_candidate)
+    });
     assert_eq!(rejected, Err(RelaxationError::NonFinite { index: 4_111 }));
     assert_eq!(delta, AllocationDelta::default());
     assert_eq!(first.map(f64::to_bits), [1.0_f64.to_bits(); 16]);
     assert!(expanded.iter().all(|value| value.to_bits() == 0));
+}
+
+#[test]
+fn accepted_shrink_and_regrowth_reuse_the_high_water_mark() {
+    use harmonia::AitkenRelaxation;
+    let tolerance = aequitas::systems::si::quantities::Dimensionless::from_base(1e-12);
+    let mut policy =
+        AitkenRelaxation::new(0.05_f64, 1.5, tolerance, tolerance).expect("valid bounds");
+    let mut a = [0.0; 7];
+    let mut b = [0.0; 5];
+    policy
+        .update_pair(&mut a, &[1.0; 7], &mut b, &[2.0; 5])
+        .expect("initial dimensions");
+    let ((), host) = observe::quiet(|| {
+        for n in [2, 5, 1, 5] {
+            policy
+                .update_pair(&mut a, &[3.0; 7], &mut b[..n], &[4.0; 5][..n])
+                .expect("fits retained capacity");
+            assert_eq!(a.map(f64::to_bits), [3.0_f64.to_bits(); 7]);
+            assert!(b[..n].iter().all(|x| x.to_bits() == 4.0_f64.to_bits()));
+            a.fill(0.0);
+            b.fill(0.0);
+        }
+    });
+    assert_eq!(host, AllocationDelta::default());
 }
