@@ -1,6 +1,6 @@
 # Backlog - harmonia
 
-- [patch] #159 Recheck 0.4.2 on bare-metal ARM and hosted targets after the Mnemosyne #474 releases and Horae 0.10.4 reach crates.io. Verify downstream consumers before release.
+- [patch] #159 Recheck 0.4.3 on bare-metal ARM and hosted targets after the Mnemosyne #474 releases and Horae 0.10.5 reach crates.io. Verify downstream consumers before release.
 
 [Version-by-version checklist](docs/release-checklist.md) ·
 [Milestone exits](backlog/milestones.md) ·

@@ -2,6 +2,9 @@
 
 ## #159 [patch] Workspace ownership
 
+The registry already contains 0.4.2. Target 0.4.3 with staged Mnemosyne
+`85c7f70c` and recheck archive checksums after publication.
+
 At `f037b11`, disabling default features still selected hosted Memory
 0.18.0-alpha.5. The `aarch64-unknown-none` build failed with E0463 in Melinoe.
 [Mnemosyne ADR 0016](https://github.com/ryancinsight/Mnemosyne/issues/474)
@@ -12,7 +15,7 @@ for ARM. This checks linkage only. Hardware execution remains unverified.
 
 Hosted builds use Memory 0.18.0-alpha.6 with or without default features.
 With Horae 0.10.2 the joint test observed only nine coupling buffers.
-Staged Horae 0.10.4 adds four time integration buffers. All thirteen live
+Staged Horae 0.10.5 adds four time integration buffers. All thirteen live
 allocations have distinct addresses and the expected sizes, with matching
 releases and zero host traffic. Aitken reuses capacity through shrink and
 regrowth and preserves accepted history on rejection.

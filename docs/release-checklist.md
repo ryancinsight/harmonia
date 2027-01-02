@@ -1,9 +1,9 @@
 # Harmonia release checklist
 
-## Target 0.4.2 [patch]
+## Target 0.4.3 [patch]
 
 - [x] [patch] Check hosted allocation and release with Memory 0.18.0-alpha.6 under System, including minimal features.
-- [x] [patch] Match all thirteen allocations and releases across the coupling and time workspaces with staged Horae 0.10.4.
+- [x] [patch] Match all thirteen allocations and releases across the coupling and time workspaces with staged Horae 0.10.5.
 - [x] [patch] Build the no-default library for `aarch64-unknown-none` with Core 0.10.0-alpha.1 and link a staged consumer with an application heap.
 - [ ] [patch] Repeat with the published crates.io graph before publishing.
 

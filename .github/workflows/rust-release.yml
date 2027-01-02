@@ -106,7 +106,7 @@ jobs:
 
   # The crates-io environment accepts v* tags only. Prepare this one
   # reviewed release and dispatch the normal validation on the tag.
-  prepare-0-4-0:
+  prepare-0-4-2:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -122,9 +122,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if git show-ref --verify --quiet refs/tags/v0.4.0; then exit 0; fi
-          git diff --exit-code 781d5034504cb8d142b718b774a5c2c8dac791d5 HEAD -- . ':(exclude).github/workflows/rust-release.yml'
+          if git show-ref --verify --quiet refs/tags/v0.4.2; then exit 0; fi
+          git diff --exit-code 2f1594df180f0cb757599bbe74ed465d2e71ddcc HEAD -- . ':(exclude).github/workflows/rust-release.yml'
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            tag -a v0.4.0 -m 'harmonia-coupling 0.4.0' "$GITHUB_SHA"
-          git push origin refs/tags/v0.4.0
-          gh workflow run rust-release.yml --ref v0.4.0
+            tag -a v0.4.2 -m 'harmonia-coupling 0.4.2' "$GITHUB_SHA"
+          git push origin refs/tags/v0.4.2
+          gh workflow run rust-release.yml --ref v0.4.2
