@@ -1,6 +1,6 @@
 [package]
 name = "harmonia-coupling"
-version = "0.4.1"
+version = "0.4.2"
 edition = "2024"
 rust-version = "1.95"
 authors = ["Ryan Clanton <ryanclanton@outlook.com>"]
@@ -23,7 +23,7 @@ eunomia = { version = "0.14.3", default-features = false }
 horae = { version = "0.10.2", package = "horae-time", default-features = false }
 
 [dev-dependencies]
-mnemosyne = { package = "mnemosyne-memory", version = "0.16.0", default-features = false }
+mnemosyne = { package = "mnemosyne-memory", version = "0.17.2", default-features = false }
 proptest = "1.11.0"
 
 [features]
